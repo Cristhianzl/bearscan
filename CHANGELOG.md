@@ -1,0 +1,36 @@
+# Changelog
+
+All notable changes to this project are documented in this file.
+
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## [0.1.0] - 2026-11-29
+
+First public release.
+
+### Added
+
+- `bearscan scan --path` audits a local repository with 37 built-in rules for leaked secrets,
+  JavaScript/TypeScript, and Python, each mapped to CWE and OWASP Top 10 2025.
+- Secret detection that masks values everywhere (`AKIA...[redacted:20]`), skips placeholders and
+  low-entropy strings, classifies Supabase JWTs (`service_role` is critical, `anon` is ignored), and
+  catches unquoted `KEY=value` credentials.
+- LLM triage of every finding as *likely real*, *false positive*, or *uncertain*, with a confidence, a
+  rationale, counterevidence, and a fix. Backends: Claude Code CLI (default, runs headless with no
+  tools), Ollama, and any LiteLLM or OpenAI-compatible endpoint.
+- Automatic use of external tools found on `PATH`: gitleaks and trufflehog for secrets in git history,
+  semgrep for AST-based analysis, and osv-scanner for vulnerable dependencies.
+- `bearscan scan --url` for dev and staging URLs, using testssl.sh (or sslscan as a fallback) for TLS and
+  certificates, and whatweb for server version disclosure.
+- One finding per secret across all tools, and semgrep results dropped when a built-in rule already
+  flags the same line and CWE.
+- Rich terminal report, `--json` output, and a private JSON copy of every run in the user data
+  directory.
+- Kali Linux support, including install instructions for every external tool.
+- Published on PyPI: `pipx install bearscan`.
+
+[Unreleased]: https://github.com/cristhianzl/bearscan/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/cristhianzl/bearscan/releases/tag/v0.1.0

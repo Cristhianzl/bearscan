@@ -1,0 +1,68 @@
+name: Bug report
+description: Something in bearscan does not work as documented.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. Please **do not paste real secrets**: bearscan masks them in its output,
+        so copy from the report rather than from your files. Security vulnerabilities in bearscan go
+        through [private reporting](https://github.com/cristhianzl/bearscan/security/advisories/new).
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: The exact command and, if possible, a minimal file or repository that triggers it.
+      placeholder: |
+        1. Create app.py with ...
+        2. Run `bearscan scan --path . --no-review`
+        3. See ...
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Output
+      description: The relevant part of the terminal report or of the `--json` output.
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: bearscan version
+      description: Output of `bearscan --version`.
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options:
+        - Kali Linux
+        - Other Linux
+        - macOS
+        - Other
+    validations:
+      required: true
+  - type: dropdown
+    id: reviewer
+    attributes:
+      label: Reviewer backend
+      options:
+        - Not relevant / --no-review
+        - claude-code
+        - codex
+        - ollama
+        - litellm
+  - type: textarea
+    id: tools
+    attributes:
+      label: External tools
+      description: The "Tools" line from the report summary, if the bug involves an external tool.
+      render: text

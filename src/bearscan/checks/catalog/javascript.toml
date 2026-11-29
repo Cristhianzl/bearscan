@@ -1,0 +1,125 @@
+# JavaScript and TypeScript sinks: XSS, code and command injection, SQL, transport, and browser storage.
+
+[[rule]]
+id = "js.dangerously-set-inner-html"
+title = "dangerouslySetInnerHTML without a sanitizer"
+category = "injection"
+severity = "medium"
+cwe = "CWE-79"
+owasp = "A05:2025"
+extensions = [".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs"]
+pattern = '''\bdangerouslySetInnerHTML\b'''
+unless = '''(?i)sanitiz|DOMPurify'''
+remediation = "Render the value as text, or pass it through a maintained sanitizer such as DOMPurify.sanitize() right before rendering."
+
+[[rule]]
+id = "js.raw-html-sink"
+title = "Raw HTML sink"
+category = "injection"
+severity = "medium"
+cwe = "CWE-79"
+owasp = "A05:2025"
+extensions = [".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".vue", ".svelte"]
+pattern = '''\.(?:innerHTML|outerHTML)\s*=(?!=)|\binsertAdjacentHTML\s*\(|\bdocument\.write(?:ln)?\s*\('''
+unless = '''(?i)sanitiz|DOMPurify'''
+remediation = "Use textContent or DOM APIs that do not parse HTML; sanitize with DOMPurify only when users must author markup."
+
+[[rule]]
+id = "js.framework-raw-html"
+title = "Framework raw HTML directive"
+category = "injection"
+severity = "medium"
+cwe = "CWE-79"
+owasp = "A05:2025"
+extensions = [".vue", ".svelte", ".html"]
+pattern = '''\bv-html\s*=|\{@html\s'''
+unless = '''(?i)sanitiz|DOMPurify'''
+remediation = "Render with text interpolation, or sanitize the value with DOMPurify right before rendering."
+
+[[rule]]
+id = "js.dynamic-code"
+title = "Dynamic code execution"
+category = "injection"
+severity = "high"
+cwe = "CWE-95"
+owasp = "A05:2025"
+extensions = [".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".vue", ".svelte"]
+pattern = '''(?<![\w.$])eval\s*\(|\bnew\s+Function\s*\(|\bset(?:Timeout|Interval)\s*\(\s*["'`]'''
+remediation = "Remove eval/new Function; parse data with JSON.parse and dispatch through an allow-listed map of functions."
+
+[[rule]]
+id = "js.command-injection"
+title = "Shell command built from a template or concatenation"
+category = "injection"
+severity = "high"
+cwe = "CWE-78"
+owasp = "A05:2025"
+extensions = [".js", ".ts", ".mjs", ".cjs"]
+pattern = '''\b(?:exec|execSync)\s*\(\s*(?:`[^`]*\$\{|["'][^"']*["']\s*\+)|\bspawn(?:Sync)?\s*\([^)]*\bshell\s*:\s*true'''
+remediation = "Use execFile/spawn with an argument array and no shell, and validate each argument against an allow-list."
+
+[[rule]]
+id = "js.sql-string-built"
+title = "SQL built from interpolated strings"
+category = "injection"
+severity = "high"
+cwe = "CWE-89"
+owasp = "A05:2025"
+extensions = [".js", ".ts", ".mjs", ".cjs"]
+pattern = '''\$(?:queryRawUnsafe|executeRawUnsafe)\s*\(|\.(?:query|execute|raw)\s*\(\s*`[^`]*\$\{'''
+remediation = "Use bound parameters ($1, ?) or the ORM's tagged-template API; pick identifiers from an allow-list."
+
+[[rule]]
+id = "js.token-in-web-storage"
+title = "Credential stored in web storage"
+category = "auth"
+severity = "medium"
+cwe = "CWE-922"
+owasp = "A07:2025"
+extensions = [".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".vue", ".svelte"]
+pattern = '''(?i)(?:local|session)Storage\.setItem\s*\(\s*["'`][^"'`]*(?:token|jwt|session|auth)'''
+remediation = "Keep session credentials in an HttpOnly, Secure, SameSite cookie set by the server, out of reach of page scripts."
+
+[[rule]]
+id = "js.cors-any-origin"
+title = "CORS allows any origin"
+category = "misconfiguration"
+severity = "medium"
+cwe = "CWE-942"
+owasp = "A02:2025"
+extensions = [".js", ".ts", ".mjs", ".cjs"]
+pattern = '''(?i)["']?Access-Control-Allow-Origin["']?\s*[:,]\s*["']\*["']|\borigin\s*:\s*(?:["']\*["']|true\b)'''
+remediation = "Answer with an explicit allow-list of origins; never reflect the request Origin or combine * with credentials."
+
+[[rule]]
+id = "js.tls-verification-disabled"
+title = "TLS certificate verification disabled"
+category = "crypto"
+severity = "high"
+cwe = "CWE-295"
+owasp = "A04:2025"
+extensions = [".js", ".ts", ".mjs", ".cjs"]
+pattern = '''\brejectUnauthorized\s*:\s*false\b|NODE_TLS_REJECT_UNAUTHORIZED["']?\s*[:=]\s*["']?0'''
+remediation = "Keep certificate verification on; trust a private CA by adding it to the trust store instead."
+
+[[rule]]
+id = "js.postmessage-any-origin"
+title = "postMessage sent to any origin"
+category = "access-control"
+severity = "low"
+cwe = "CWE-201"
+owasp = "A01:2025"
+extensions = [".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".vue", ".svelte"]
+pattern = '''\.postMessage\s*\([^;]*,\s*["']\*["']\s*\)'''
+remediation = "Pass the exact target origin instead of '*', and compare event.origin exactly in listeners."
+
+[[rule]]
+id = "js.open-redirect"
+title = "Redirect target taken from the request"
+category = "access-control"
+severity = "medium"
+cwe = "CWE-601"
+owasp = "A01:2025"
+extensions = [".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs"]
+pattern = '''\bredirect\s*\(\s*(?:req\.(?:query|body|params)\b|(?:searchParams|params)\.get\s*\()'''
+remediation = "Resolve the target URL and allow only your own origin or an allow-list of paths before redirecting."

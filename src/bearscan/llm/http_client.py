@@ -1,0 +1,43 @@
+from collections.abc import Mapping
+
+import httpx
+
+from bearscan.llm.base import JsonObject
+from bearscan.llm.errors import LLMResponseError, LLMUnavailableError
+
+ERROR_BODY_CHARS = 400
+
+
+def post_json(
+    *,
+    base_url: str,
+    path: str,
+    body: JsonObject,
+    headers: Mapping[str, str],
+    timeout_s: float,
+    service: str,
+    hint: str,
+    transport: httpx.BaseTransport | None = None,
+) -> JsonObject:
+    try:
+        with httpx.Client(base_url=base_url, timeout=timeout_s, transport=transport) as client:
+            response = client.post(path, json=body, headers=dict(headers))
+    except httpx.ConnectError as exc:
+        raise LLMUnavailableError(f"{service} is not reachable at {base_url}. {hint}") from exc
+    except httpx.TimeoutException as exc:
+        raise LLMResponseError(f"{service} did not answer within {timeout_s:.0f}s.") from exc
+    except httpx.HTTPError as exc:
+        raise LLMResponseError(f"{service} request failed: {exc}") from exc
+    if response.status_code == httpx.codes.NOT_FOUND:
+        raise LLMUnavailableError(f"{service} returned 404: {response.text[:ERROR_BODY_CHARS]} {hint}")
+    if response.is_error:
+        raise LLMResponseError(
+            f"{service} returned HTTP {response.status_code}: {response.text[:ERROR_BODY_CHARS]}"
+        )
+    try:
+        payload = response.json()
+    except ValueError as exc:
+        raise LLMResponseError(f"{service} returned a body that is not JSON.") from exc
+    if not isinstance(payload, dict):
+        raise LLMResponseError(f"{service} returned an unexpected payload.")
+    return payload

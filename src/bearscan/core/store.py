@@ -1,0 +1,23 @@
+from pathlib import Path
+
+from platformdirs import user_data_dir
+
+from bearscan.core.run import ScanRun
+
+APP_NAME = "bearscan"
+PRIVATE_DIR_MODE = 0o700
+PRIVATE_FILE_MODE = 0o600
+
+
+def default_runs_dir() -> Path:
+    return Path(user_data_dir(APP_NAME, appauthor=False)) / "runs"
+
+
+def save_run(run: ScanRun, directory: Path | None = None) -> Path:
+    target_dir = directory or default_runs_dir()
+    target_dir.mkdir(parents=True, exist_ok=True, mode=PRIVATE_DIR_MODE)
+    path = target_dir / f"{run.run_id}.json"
+    # Why: a run lists where the weaknesses are; keep it readable only by the user on shared machines.
+    path.touch(mode=PRIVATE_FILE_MODE, exist_ok=True)
+    path.write_text(run.model_dump_json(indent=2), encoding="utf-8")
+    return path

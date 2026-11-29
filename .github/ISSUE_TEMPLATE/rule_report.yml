@@ -1,0 +1,46 @@
+name: False positive or missed finding
+description: A rule flagged safe code, or bearscan missed a real weakness.
+labels: ["rules"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Rule reports make bearscan better for everyone. Please reduce the code to the smallest snippet
+        that reproduces the problem, and **replace any real secret with a fake one** of the same shape.
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind of report
+      options:
+        - False positive (safe code was flagged)
+        - False negative (a real weakness was missed)
+    validations:
+      required: true
+  - type: input
+    id: rule
+    attributes:
+      label: Rule ID
+      description: For false positives, the `rule_id` from the JSON output, such as `py.subprocess-shell` or `semgrep.<rule>`.
+      placeholder: py.subprocess-shell
+  - type: textarea
+    id: snippet
+    attributes:
+      label: Code snippet
+      description: The smallest code that shows the problem, with the file name.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why is this wrong?
+      description: Why the code is safe, or how the missed weakness can be exploited.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: bearscan version
+      description: Output of `bearscan --version`.
+    validations:
+      required: true

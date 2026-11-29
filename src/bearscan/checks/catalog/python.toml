@@ -1,0 +1,124 @@
+# Python sinks: command and code injection, deserialization, SQL, transport, and server configuration.
+
+[[rule]]
+id = "py.subprocess-shell"
+title = "subprocess call with shell=True"
+category = "injection"
+severity = "high"
+cwe = "CWE-78"
+owasp = "A05:2025"
+extensions = [".py"]
+pattern = '''\bshell\s*=\s*True\b'''
+remediation = "Pass the command as a list of arguments without a shell, and validate user-influenced arguments against an allow-list."
+
+[[rule]]
+id = "py.os-command"
+title = "os.system or os.popen with dynamic input"
+category = "injection"
+severity = "high"
+cwe = "CWE-78"
+owasp = "A05:2025"
+extensions = [".py"]
+pattern = '''\bos\.(?:system|popen)\s*\(\s*(?:f["']|[A-Za-z_])'''
+remediation = "Use subprocess.run with a list of arguments and no shell."
+
+[[rule]]
+id = "py.dynamic-code"
+title = "eval or exec"
+category = "injection"
+severity = "high"
+cwe = "CWE-95"
+owasp = "A05:2025"
+extensions = [".py"]
+pattern = '''(?<![\w.])(?:eval|exec)\s*\('''
+remediation = "Parse data with json or ast.literal_eval and dispatch through an allow-listed mapping."
+
+[[rule]]
+id = "py.unsafe-deserialization"
+title = "Unsafe deserialization"
+category = "integrity"
+severity = "high"
+cwe = "CWE-502"
+owasp = "A08:2025"
+extensions = [".py"]
+pattern = '''\bpickle\.loads?\s*\(|\byaml\.load\s*\(|\bmarshal\.loads?\s*\(|\bjsonpickle\.decode\s*\('''
+unless = '''SafeLoader|CSafeLoader'''
+remediation = "Never deserialize untrusted data with pickle/marshal; use json, or yaml.safe_load for YAML."
+
+[[rule]]
+id = "py.sql-string-built"
+title = "SQL built from formatted strings"
+category = "injection"
+severity = "high"
+cwe = "CWE-89"
+owasp = "A05:2025"
+extensions = [".py"]
+pattern = '''\.(?:execute|executemany|raw)\s*\(\s*(?:f["']|["'][^"']*["']\s*(?:%|\.format\(|\+))|\btext\s*\(\s*f["']'''
+remediation = "Use bound parameters (execute(sql, params)) and pick identifiers from an allow-list."
+
+[[rule]]
+id = "py.tls-verification-disabled"
+title = "TLS certificate verification disabled"
+category = "crypto"
+severity = "high"
+cwe = "CWE-295"
+owasp = "A04:2025"
+extensions = [".py"]
+pattern = '''\bverify\s*=\s*False\b|\bssl\._create_unverified_context\b|\bCERT_NONE\b'''
+remediation = "Keep verification on; point verify= at your private CA bundle instead of disabling it."
+
+[[rule]]
+id = "py.debug-enabled"
+title = "Debug mode enabled"
+category = "misconfiguration"
+severity = "medium"
+cwe = "CWE-489"
+owasp = "A02:2025"
+extensions = [".py"]
+pattern = '''^\s*DEBUG\s*=\s*True\b|\.run\s*\([^)]*\bdebug\s*=\s*True'''
+remediation = "Read the debug flag from the environment and default it to off; debug pages leak code, settings and secrets."
+
+[[rule]]
+id = "py.jwt-unverified"
+title = "JWT accepted without signature verification"
+category = "auth"
+severity = "high"
+cwe = "CWE-347"
+owasp = "A07:2025"
+extensions = [".py"]
+pattern = '''["']verify_signature["']\s*:\s*False|\balgorithms\s*=\s*\[\s*["']none["']'''
+remediation = "Verify every token with a pinned algorithm list and validate exp, aud and iss."
+
+[[rule]]
+id = "py.weak-hash"
+title = "MD5 or SHA-1 hash"
+category = "crypto"
+severity = "low"
+cwe = "CWE-327"
+owasp = "A04:2025"
+extensions = [".py"]
+pattern = '''\bhashlib\.(?:md5|sha1)\s*\('''
+unless = '''usedforsecurity\s*=\s*False'''
+remediation = "Use SHA-256 or better for integrity, and Argon2id/scrypt/bcrypt for passwords; mark non-security uses with usedforsecurity=False."
+
+[[rule]]
+id = "py.cors-any-origin"
+title = "CORS allows any origin"
+category = "misconfiguration"
+severity = "medium"
+cwe = "CWE-942"
+owasp = "A02:2025"
+extensions = [".py"]
+pattern = '''\ballow_origins\s*=\s*\[\s*["']\*["']|\bCORS\s*\(\s*\w+\s*\)|["']Access-Control-Allow-Origin["']\]?\s*[:=]\s*["']\*["']'''
+remediation = "Configure an explicit allow-list of origins; never combine a wildcard with credentials."
+
+[[rule]]
+id = "py.bind-all-interfaces"
+title = "Server bound to all network interfaces"
+category = "misconfiguration"
+severity = "low"
+cwe = "CWE-1327"
+owasp = "A02:2025"
+extensions = [".py"]
+pattern = '''\bhost\s*=\s*["']0\.0\.0\.0["']'''
+remediation = "Bind to 127.0.0.1 for local services, or make the bind address configurable and put the service behind a proxy."
