@@ -7,6 +7,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-11-29
+
+### Fixed
+
+- The PyPI project page now shows the banner, the demo, and working documentation links: the README uses
+  absolute URLs, and its pipeline diagram is plain text instead of Mermaid, which PyPI does not render.
+
 ## [0.1.0] - 2026-11-29
 
 First public release.
@@ -32,5 +39,6 @@ First public release.
 - Kali Linux support, including install instructions for every external tool.
 - Published on PyPI: `pipx install bearscan`.
 
-[Unreleased]: https://github.com/cristhianzl/bearscan/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/cristhianzl/bearscan/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/cristhianzl/bearscan/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/cristhianzl/bearscan/releases/tag/v0.1.0

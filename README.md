@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/banner.jpg" alt="bearscan" width="640">
+  <img src="https://raw.githubusercontent.com/cristhianzl/bearscan/main/docs/assets/banner.jpg" alt="bearscan" width="640">
 </p>
 
 <p align="center">
@@ -12,14 +12,14 @@
   <a href="https://pypi.org/project/bearscan/"><img alt="PyPI" src="https://img.shields.io/pypi/v/bearscan"></a>
   <img alt="Python 3.12 | 3.13 | 3.14" src="https://img.shields.io/badge/python-3.12%20%7C%203.13%20%7C%203.14-3776AB">
   <img alt="OWASP Top 10 2025" src="https://img.shields.io/badge/OWASP%20Top%2010-2025-1f6feb">
-  <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/github/license/cristhianzl/bearscan"></a>
+  <a href="https://github.com/cristhianzl/bearscan/blob/main/LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/github/license/cristhianzl/bearscan"></a>
 </p>
 
 <p align="center">
   <a href="#quick-start">Quick start</a> ·
-  <a href="docs/README.md">Documentation</a> ·
-  <a href="docs/kali-linux.md">Kali Linux guide</a> ·
-  <a href="CHANGELOG.md">Changelog</a>
+  <a href="https://github.com/cristhianzl/bearscan/blob/main/docs/README.md">Documentation</a> ·
+  <a href="https://github.com/cristhianzl/bearscan/blob/main/docs/kali-linux.md">Kali Linux guide</a> ·
+  <a href="https://github.com/cristhianzl/bearscan/blob/main/CHANGELOG.md">Changelog</a>
 </p>
 
 ---
@@ -30,7 +30,7 @@ and OWASP Top 10 2025 labels, and asks an LLM to separate real problems from noi
 your existing **Claude Code** or **Codex** login, or fully locally with **Ollama**.
 
 <p align="center">
-  <img src="docs/assets/demo-scan-path.svg" alt="bearscan terminal report: summary panel, findings table with LLM verdicts, and detail panels for a leaked AWS key and a Stripe key in git history" width="900">
+  <img src="https://raw.githubusercontent.com/cristhianzl/bearscan/main/docs/assets/demo-scan-path.svg" alt="bearscan terminal report: summary panel, findings table with LLM verdicts, and detail panels for a leaked AWS key and a Stripe key in git history" width="900">
 </p>
 
 <p align="center"><sub>Real output: a demo repository scanned on Kali Linux with all four code tools installed, triaged by Claude Code.</sub></p>
@@ -38,23 +38,23 @@ your existing **Claude Code** or **Codex** login, or fully locally with **Ollama
 ## Highlights
 
 - **Secrets, now and in history.** 15 secret detectors with masking everywhere, plus
-  [gitleaks and trufflehog](docs/external-tools.md#tools-for---path) to find keys in commits you deleted
+  [gitleaks and trufflehog](https://github.com/cristhianzl/bearscan/blob/main/docs/external-tools.md#tools-for---path) to find keys in commits you deleted
   long ago. A key found by several tools is reported once.
-- **Code weaknesses mapped to standards.** [37 built-in rules](docs/rules.md) for secrets,
+- **Code weaknesses mapped to standards.** [37 built-in rules](https://github.com/cristhianzl/bearscan/blob/main/docs/rules.md) for secrets,
   JavaScript/TypeScript, and Python, plus semgrep's security rulesets, all labeled with CWE and
-  [OWASP Top 10 2025](docs/rules.md#owasp-top-10-2025-coverage).
+  [OWASP Top 10 2025](https://github.com/cristhianzl/bearscan/blob/main/docs/rules.md#owasp-top-10-2025-coverage).
 - **Vulnerable dependencies.** osv-scanner checks your lockfiles and names the version that fixes each
   advisory.
 - **Staging checks.** `--url` runs testssl.sh (or sslscan) and whatweb for protocols, ciphers,
   certificates, HSTS, and version disclosure.
-- **Triage, not noise.** An [LLM reviewer](docs/llm-triage.md) labels each finding *likely real*,
+- **Triage, not noise.** An [LLM reviewer](https://github.com/cristhianzl/bearscan/blob/main/docs/llm-triage.md) labels each finding *likely real*,
   *false positive*, or *uncertain*, with a confidence, a rationale, and a fix. It can never change a
   severity or hide a finding from the JSON.
 - **Adapts to your machine.** Every supported tool found on `PATH` is used automatically; missing ones are
-  listed with their install command. On [Kali Linux](docs/kali-linux.md), nearly all of them are one
+  listed with their install command. On [Kali Linux](https://github.com/cristhianzl/bearscan/blob/main/docs/kali-linux.md), nearly all of them are one
   `apt install` away.
 - **Private by design.** Secrets are masked before anything is printed, saved, or sent, and you can see
-  [exactly what leaves your machine](docs/security-model.md#what-leaves-your-machine).
+  [exactly what leaves your machine](https://github.com/cristhianzl/bearscan/blob/main/docs/security-model.md#what-leaves-your-machine).
 
 ## Quick start
 
@@ -70,7 +70,7 @@ your existing **Claude Code** or **Codex** login, or fully locally with **Ollama
    bearscan scan --path ./my-repo
    ```
 
-3. **Go further:** install the [external tools](docs/installation.md#add-external-tools) for history,
+3. **Go further:** install the [external tools](https://github.com/cristhianzl/bearscan/blob/main/docs/installation.md#add-external-tools) for history,
    semgrep, and dependency checks, and point `--url` at a staging environment you own:
 
    ```bash
@@ -93,7 +93,7 @@ pipx install semgrep
 ```
 
 osv-scanner, macOS with Homebrew, installing from source, reviewers, and upgrades are covered in the
-[installation guide](docs/installation.md).
+[installation guide](https://github.com/cristhianzl/bearscan/blob/main/docs/installation.md).
 
 ## Usage
 
@@ -115,21 +115,20 @@ bearscan scan --url https://staging.example.com    # TLS, certificate, and serve
 | `--max-review N` | Most findings sent to the reviewer (default: 60). |
 | `--json` | Print the run as JSON instead of the report. |
 
-Every option, environment variable, and exit code is in the [usage guide](docs/usage.md).
+Every option, environment variable, and exit code is in the [usage guide](https://github.com/cristhianzl/bearscan/blob/main/docs/usage.md).
 
 ## How it works
 
-```mermaid
-flowchart LR
-    A[Built-in rules] --> C[Normalize<br/>CWE + OWASP 2025]
-    B[Installed tools] --> C
-    C --> D[Merge duplicates]
-    D --> E[LLM reviewer]
-    E --> F[Report + JSON]
-```
+1. **Collect** the files git tracks (or walk the tree outside git), skipping binaries, lockfiles, and
+   anything in `.gitignore`.
+2. **Detect** with the built-in rules and every installed tool, then normalize each result to one severity
+   scale with CWE and OWASP Top 10 2025 labels.
+3. **Merge** duplicates: one finding per secret, and no semgrep repeats of built-in findings.
+4. **Review** the findings that have code context with the LLM backend you chose.
+5. **Report** in the terminal or as JSON, and save the run privately.
 
 Deterministic checks decide what a finding is and how severe it is; the reviewer only adds a verdict and a
-fix. See the [architecture](docs/architecture.md) for the details.
+fix. See the [architecture](https://github.com/cristhianzl/bearscan/blob/main/docs/architecture.md) for the details.
 
 ### External tools
 
@@ -153,7 +152,7 @@ fix. See the [architecture](docs/architecture.md) for the details.
 | `litellm` | any OpenAI-compatible endpoint | Chat completions with a JSON schema |
 
 Only the flagged line and two lines of context on each side are sent, with secrets masked and repository
-text fenced as untrusted data. Details in [LLM triage](docs/llm-triage.md).
+text fenced as untrusted data. Details in [LLM triage](https://github.com/cristhianzl/bearscan/blob/main/docs/llm-triage.md).
 
 ## Privacy and security
 
@@ -162,14 +161,14 @@ text fenced as untrusted data. Details in [LLM triage](docs/llm-triage.md).
   code; osv-scanner sends only package names and versions.
 - Saved runs are written with `0600` permissions, because they map your weaknesses.
 
-The full picture is in the [security model](docs/security-model.md).
+The full picture is in the [security model](https://github.com/cristhianzl/bearscan/blob/main/docs/security-model.md).
 
 ## Documentation
 
-[Installation](docs/installation.md) · [Kali Linux](docs/kali-linux.md) · [Usage](docs/usage.md) ·
-[LLM triage](docs/llm-triage.md) · [External tools](docs/external-tools.md) · [Rules](docs/rules.md) ·
-[Output format](docs/output-format.md) · [Security model](docs/security-model.md) ·
-[Architecture](docs/architecture.md) · [Troubleshooting](docs/troubleshooting.md)
+[Installation](https://github.com/cristhianzl/bearscan/blob/main/docs/installation.md) · [Kali Linux](https://github.com/cristhianzl/bearscan/blob/main/docs/kali-linux.md) · [Usage](https://github.com/cristhianzl/bearscan/blob/main/docs/usage.md) ·
+[LLM triage](https://github.com/cristhianzl/bearscan/blob/main/docs/llm-triage.md) · [External tools](https://github.com/cristhianzl/bearscan/blob/main/docs/external-tools.md) · [Rules](https://github.com/cristhianzl/bearscan/blob/main/docs/rules.md) ·
+[Output format](https://github.com/cristhianzl/bearscan/blob/main/docs/output-format.md) · [Security model](https://github.com/cristhianzl/bearscan/blob/main/docs/security-model.md) ·
+[Architecture](https://github.com/cristhianzl/bearscan/blob/main/docs/architecture.md) · [Troubleshooting](https://github.com/cristhianzl/bearscan/blob/main/docs/troubleshooting.md)
 
 ## Roadmap
 
@@ -182,13 +181,13 @@ Ideas and votes are welcome in [issues](https://github.com/cristhianzl/bearscan/
 
 ## Contributing
 
-Contributions are welcome, from rule reports to new tool adapters. Read [CONTRIBUTING.md](CONTRIBUTING.md)
-to set up the project, and follow the [Code of Conduct](CODE_OF_CONDUCT.md).
+Contributions are welcome, from rule reports to new tool adapters. Read [CONTRIBUTING.md](https://github.com/cristhianzl/bearscan/blob/main/CONTRIBUTING.md)
+to set up the project, and follow the [Code of Conduct](https://github.com/cristhianzl/bearscan/blob/main/CODE_OF_CONDUCT.md).
 
 ## Security
 
 Found a vulnerability in bearscan itself? Please report it privately as described in
-[SECURITY.md](SECURITY.md).
+[SECURITY.md](https://github.com/cristhianzl/bearscan/blob/main/SECURITY.md).
 
 ## Responsible use
 
@@ -203,4 +202,4 @@ security agents such as Strix, Shannon, and PentAGI.
 
 ## License
 
-Licensed under the [Apache License 2.0](LICENSE).
+Licensed under the [Apache License 2.0](https://github.com/cristhianzl/bearscan/blob/main/LICENSE).
