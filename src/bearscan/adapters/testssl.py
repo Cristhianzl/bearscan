@@ -33,6 +33,7 @@ SEVERITIES = {
 }
 # Why: per-cipher and per-protocol rows repeat what the cipherlist_* and protocol rows already say.
 REPEATED_ROWS = re.compile(r"^(cipher-|cipher_order-|cert_notAfter$|overall_grade$|engine_problem$)")
+# Why: the built-in web checks report headers and cookies in more detail, so these rows repeat them.
 HEADER_ROWS = re.compile(r"^(HSTS|HPKP|security_headers|banner_|cookie_|X-|Content-Security|Cache-Control)")
 PROTOCOL_ROWS = re.compile(r"^(SSLv2|SSLv3|TLS1|TLS1_1)$")
 PROTOCOL_FIX = (
@@ -40,7 +41,6 @@ PROTOCOL_FIX = (
 )
 CIPHER_FIX = "Remove anonymous, export, and obsolete cipher suites and enforce a server cipher order."
 CERT_FIX = "Serve a certificate from a trusted CA that covers this host name, with its full chain."
-HEADER_FIX = "Send the missing security headers (HSTS, CSP, X-Content-Type-Options) from the server or app."
 VULNERABILITY_FIX = (
     "Update the TLS library and server, and disable the feature testssl.sh reports as vulnerable."
 )
@@ -75,14 +75,15 @@ def parse_testssl_report(text: str, target: str) -> ToolOutcome:
     findings = tuple(
         build_url_finding(target, _issue(check))
         for check in checks
-        if check.severity in SEVERITIES and not REPEATED_ROWS.match(check.id)
+        if check.severity in SEVERITIES
+        and not REPEATED_ROWS.match(check.id)
+        and not HEADER_ROWS.match(check.id)
     )
     grade = next((check.finding for check in checks if check.id == "overall_grade"), None)
     return ToolOutcome(findings, (f"testssl.sh overall grade: {grade}",) if grade else ())
 
 
 def _issue(check: TlsCheck) -> UrlIssue:
-    is_header = bool(HEADER_ROWS.match(check.id))
     detail = f"{check.finding} ({check.cve})" if check.cve else check.finding
     return UrlIssue(
         tool=SPEC.name,
@@ -90,15 +91,13 @@ def _issue(check: TlsCheck) -> UrlIssue:
         title=f"{check.id}: {check.finding}",
         severity=SEVERITIES[check.severity],
         detail=detail,
-        cwe=check.cwe or ("CWE-693" if is_header else "CWE-326"),
-        owasp="A02:2025" if is_header else "A04:2025",
-        remediation=_remediation(check.id, is_header),
+        cwe=check.cwe or "CWE-326",
+        owasp="A04:2025",
+        remediation=_remediation(check.id),
     )
 
 
-def _remediation(check_id: str, is_header: bool) -> str:
-    if is_header:
-        return HEADER_FIX
+def _remediation(check_id: str) -> str:
     if PROTOCOL_ROWS.match(check_id):
         return PROTOCOL_FIX
     if check_id.startswith("cipher"):

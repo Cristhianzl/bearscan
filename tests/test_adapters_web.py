@@ -104,7 +104,7 @@ def test_should_skip_tls_tools_when_target_is_plain_http(tmp_path: Path) -> None
         run_testssl(context)
 
 
-def test_should_keep_actionable_rows_and_report_grade_when_parsing_testssl() -> None:
+def test_should_keep_tls_rows_drop_header_rows_and_report_grade_when_parsing_testssl() -> None:
     outcome = parse_testssl_report(TESTSSL_REPORT, TARGET)
 
     checks = {finding.rule_id: finding for finding in outcome.findings}
@@ -112,11 +112,10 @@ def test_should_keep_actionable_rows_and_report_grade_when_parsing_testssl() -> 
         "testssl.sh.tls1",
         "testssl.sh.cipherlist_anull",
         "testssl.sh.cert_chain_of_trust",
-        "testssl.sh.hsts",
     }
     assert checks["testssl.sh.cipherlist_anull"].severity is Severity.CRITICAL
     assert checks["testssl.sh.cipherlist_anull"].cwe == "CWE-327"
-    assert checks["testssl.sh.hsts"].owasp == "A02:2025"
+    assert checks["testssl.sh.tls1"].owasp == "A04:2025"
     assert checks["testssl.sh.tls1"].location.path == TARGET
     assert outcome.notes == ("testssl.sh overall grade: T",)
 
