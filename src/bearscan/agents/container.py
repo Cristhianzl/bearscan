@@ -57,7 +57,8 @@ def scan_in_container(
     except ValidationError as exc:
         raise ContainerError("The bearscan container did not return a valid run.") from exc
     target = str(root) if root is not None else run.target
-    return run.model_copy(update={"target": target, "notes": (*run.notes, f"Scanned inside {image}.")})
+    note = f"Tools ran in a local Kali container (image {image})."
+    return run.model_copy(update={"target": target, "notes": (*run.notes, note)})
 
 
 def _run_docker(argv: list[str]) -> "subprocess.CompletedProcess[str]":

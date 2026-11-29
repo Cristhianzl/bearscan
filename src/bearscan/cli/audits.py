@@ -73,7 +73,8 @@ def _provider(console: Console, settings: ProviderSettings | None) -> LLMProvide
 
 def _container_run(console: Console, root: Path | None = None, url: str | None = None) -> ScanRun:
     image = default_image()
-    console.print(Text(f"Scanning inside {image} (the first run downloads the image).", style="muted"))
+    message = f"Running the scan in a local Kali container (image {image}, downloaded on first run)."
+    console.print(Text(message, style="muted"))
     try:
         return scan_in_container(image, root=root, url=url)
     except ContainerError as exc:

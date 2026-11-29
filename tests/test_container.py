@@ -90,7 +90,7 @@ def test_should_map_target_back_to_host_path_when_container_succeeds(tmp_path: P
 
     assert run.target == str(tmp_path)
     assert run.findings[0].rule_id == "py.dynamic-code"
-    assert run.notes[-1] == "Scanned inside bearscan:local."
+    assert run.notes[-1] == "Tools ran in a local Kali container (image bearscan:local)."
 
 
 def test_should_raise_with_install_hint_when_docker_is_missing(tmp_path: Path) -> None:
