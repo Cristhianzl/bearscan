@@ -25,7 +25,8 @@ What happens:
 1. bearscan starts `ghcr.io/cristhianzl/bearscan:<your bearscan version>`. Docker downloads it on the first
    run and reuses it afterwards.
 2. Your repository is mounted **read-only** at `/scan`, and the container runs the built-in rules plus
-   gitleaks, trufflehog, semgrep, and osv-scanner (or testssl.sh, sslscan, and whatweb for `--url`).
+   gitleaks, trufflehog, semgrep, and osv-scanner (or testssl.sh, sslscan, and whatweb for `--url`). The
+   container reports each stage back to your terminal, so the progress line shows which tool is running.
 3. The container returns its findings as JSON and exits.
 4. The **LLM review runs on your machine**, with your own Claude Code, Codex, Ollama, or LiteLLM setup.
    Your LLM credentials never enter the container.

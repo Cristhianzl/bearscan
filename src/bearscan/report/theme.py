@@ -20,6 +20,7 @@ THEME = Theme(
         "ok": "bold green",
         "warn": "yellow",
         "heading": "bold",
+        "bear": "bold yellow",
     }
 )
 

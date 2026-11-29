@@ -1,4 +1,6 @@
 import subprocess
+import sys
+from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -7,10 +9,12 @@ from support import FakeProvider
 
 from bearscan.agents.container import (
     IMAGE_ENV,
+    PULL_STAGE,
     ContainerError,
     container_argv,
     default_image,
     scan_in_container,
+    stream_docker,
 )
 from bearscan.agents.orchestrator import review_findings
 from bearscan.checks.engine import scan_text
@@ -39,14 +43,23 @@ def container_run() -> ScanRun:
     )
 
 
-class DockerRunner:
-    def __init__(self, stdout: str, returncode: int = 0) -> None:
-        self.stdout, self.returncode = stdout, returncode
-        self.argv: list[str] = []
+Stage = Callable[[str], None]
 
-    def __call__(self, argv: list[str]) -> "subprocess.CompletedProcess[str]":
-        self.argv = argv
-        return subprocess.CompletedProcess(argv, self.returncode, self.stdout, "")
+
+class DockerRunner:
+    def __init__(self, stdout: str, code: int = 0, image_present: bool = True, pull_code: int = 0) -> None:
+        self.stdout, self.returncode = stdout, code
+        self.image_present, self.pull_code = image_present, pull_code
+        self.calls: list[list[str]] = []
+
+    def __call__(self, argv: list[str], on_stage: Stage) -> "subprocess.CompletedProcess[str]":
+        self.calls.append(argv)
+        if argv[1:3] == ["image", "inspect"]:
+            return subprocess.CompletedProcess(argv, 0 if self.image_present else 1, "", "")
+        if argv[1] == "pull":
+            return subprocess.CompletedProcess(argv, self.pull_code, "", "pull access denied")
+        on_stage("Running gitleaks")
+        return subprocess.CompletedProcess(argv, self.returncode, self.stdout, "docker: daemon not running")
 
 
 def docker_found(_: str) -> str:
@@ -85,11 +98,16 @@ def test_should_use_versioned_image_unless_overridden(monkeypatch: pytest.Monkey
 
 def test_should_map_target_back_to_host_path_when_container_succeeds(tmp_path: Path) -> None:
     runner = DockerRunner(container_run().model_dump_json())
+    stages: list[str] = []
 
-    run = scan_in_container("bearscan:local", root=tmp_path, runner=runner, which=docker_found)
+    run = scan_in_container(
+        "bearscan:local", tmp_path, on_stage=stages.append, runner=runner, which=docker_found
+    )
 
     assert run.target == str(tmp_path)
     assert run.findings[0].rule_id == "py.dynamic-code"
+    assert stages == ["Starting the Kali container", "Running gitleaks"]
+    assert not any(call[1] == "pull" for call in runner.calls)
     assert run.notes[-1] == "Tools ran in a local Kali container (image bearscan:local)."
 
 
@@ -99,13 +117,44 @@ def test_should_raise_with_install_hint_when_docker_is_missing(tmp_path: Path) -
 
 
 @pytest.mark.parametrize(
-    ("stdout", "code", "message"), [("", 125, "exited with code 125"), ("{}", 0, "valid run")]
+    ("stdout", "code", "message"), [("", 125, "container failed with exit code 125"), ("{}", 0, "valid run")]
 )
 def test_should_raise_when_container_fails_or_returns_garbage(
     tmp_path: Path, stdout: str, code: int, message: str
 ) -> None:
     with pytest.raises(ContainerError, match=message):
         scan_in_container("image", root=tmp_path, runner=DockerRunner(stdout, code), which=docker_found)
+
+
+def test_should_pull_image_with_a_stage_message_when_it_is_missing(tmp_path: Path) -> None:
+    runner = DockerRunner(container_run().model_dump_json(), image_present=False)
+    stages: list[str] = []
+
+    scan_in_container("bearscan:local", tmp_path, on_stage=stages.append, runner=runner, which=docker_found)
+
+    assert ["/usr/local/bin/docker", "pull", "--quiet", "bearscan:local"] in runner.calls
+    assert stages[0] == PULL_STAGE
+
+
+def test_should_raise_with_docker_message_when_pull_fails(tmp_path: Path) -> None:
+    runner = DockerRunner("", image_present=False, pull_code=1)
+
+    with pytest.raises(ContainerError, match="pull access denied"):
+        scan_in_container("bearscan:local", root=tmp_path, runner=runner, which=docker_found)
+
+
+def test_should_forward_stage_lines_and_keep_other_stderr_when_streaming() -> None:
+    script = (
+        "import sys; print('bearscan:stage:Running semgrep', file=sys.stderr); "
+        "print('plain warning', file=sys.stderr); print('run-json')"
+    )
+    stages: list[str] = []
+
+    completed = stream_docker([sys.executable, "-c", script], stages.append)
+
+    assert stages == ["Running semgrep"]
+    assert completed.stdout.strip() == "run-json"
+    assert completed.stderr == "plain warning\n"
 
 
 def test_should_review_container_findings_on_the_host_when_provider_is_given() -> None:

@@ -74,6 +74,10 @@ Command-line options take precedence over environment variables.
 
 ## Reading the report
 
+While a scan runs, a small walking bear shows what bearscan is doing: a description that changes every few
+seconds, and below it, in grey, the real current stage (such as `Running semgrep`) and the elapsed time. It
+disappears when the report prints, and it is not shown when the output is not a terminal.
+
 The terminal report has four parts:
 
 1. **Summary panel:** the target, how many files were scanned or skipped, review status and cost, which

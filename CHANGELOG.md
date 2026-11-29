@@ -9,6 +9,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [0.2.1] - 2026-11-29
 
+### Added
+
+- A live progress display: a walking bear, a description of the work that changes every few seconds, and the
+  real current stage with the elapsed time. It is hidden when the output is not a terminal.
+- `bearscan scan --docker` streams each stage from inside the container (`Running gitleaks`,
+  `Running semgrep`, ...) to the progress display, and downloads the image first with its own message.
+
 ### Changed
 
 - `bearscan scan --docker` now says the scan runs in a local Kali container and names the image it downloads,

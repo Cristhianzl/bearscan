@@ -73,6 +73,8 @@ select = ["E", "F", "W", "I", "B", "UP", "S", "C90", "SIM", "RUF"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101", "S105", "S106", "S603", "S607"]
+# Why: the progress animation is a bear kaomoji, whose ʕ and ʔ look like ambiguous characters to ruff.
+"src/bearscan/cli/bear.py" = ["RUF001"]
 
 [tool.ruff.lint.mccabe]
 max-complexity = 10
