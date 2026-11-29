@@ -9,6 +9,7 @@ from bearscan import __version__
 from bearscan.agents.reviewer import DEFAULT_MAX_FINDINGS
 from bearscan.cli.audits import ScanRequest, audit_path, audit_url, exit_with_usage_error
 from bearscan.cli.ignore_command import ignore
+from bearscan.cli.report_command import report
 from bearscan.cli.setup_command import setup
 from bearscan.core.severity import Severity
 from bearscan.core.store import save_run
@@ -131,6 +132,7 @@ def scan(
 
 app.command()(setup)
 app.command()(ignore)
+app.command()(report)
 
 
 def main() -> None:
