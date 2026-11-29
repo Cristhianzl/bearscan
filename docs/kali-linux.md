@@ -19,6 +19,15 @@ bearscan needs Python 3.12 or newer; it has been tested with the Python 3.14 tha
 
 ## 2. Install the external tools
 
+Let bearscan install everything that is missing (it asks for your sudo password for `apt-get`):
+
+```bash
+bearscan setup
+```
+
+It runs `apt-get install` for gitleaks, trufflehog, testssl.sh, sslscan, and whatweb, `pipx install semgrep`,
+and downloads osv-scanner into `~/.local/bin` after checking its SHA-256. To do the same by hand:
+
 ```bash
 sudo apt install -y gitleaks trufflehog testssl.sh sslscan whatweb
 pipx install semgrep

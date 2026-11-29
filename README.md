@@ -50,9 +50,10 @@ your existing **Claude Code** or **Codex** login, or fully locally with **Ollama
 - **Triage, not noise.** An [LLM reviewer](https://github.com/cristhianzl/bearscan/blob/main/docs/llm-triage.md) labels each finding *likely real*,
   *false positive*, or *uncertain*, with a confidence, a rationale, and a fix. It can never change a
   severity or hide a finding from the JSON.
-- **Adapts to your machine.** Every supported tool found on `PATH` is used automatically; missing ones are
-  listed with their install command. On [Kali Linux](https://github.com/cristhianzl/bearscan/blob/main/docs/kali-linux.md), nearly all of them are one
-  `apt install` away.
+- **Everything in one command.** Every supported tool found on `PATH` is used automatically,
+  `bearscan setup` installs the missing ones (Homebrew on macOS, apt on [Kali Linux](https://github.com/cristhianzl/bearscan/blob/main/docs/kali-linux.md)),
+  and `bearscan scan --docker` runs all of them inside the official [Kali image](https://github.com/cristhianzl/bearscan/blob/main/docs/docker.md) with
+  nothing to install but Docker.
 - **Private by design.** Secrets are masked before anything is printed, saved, or sent, and you can see
   [exactly what leaves your machine](https://github.com/cristhianzl/bearscan/blob/main/docs/security-model.md#what-leaves-your-machine).
 
@@ -71,11 +72,14 @@ your existing **Claude Code** or **Codex** login, or fully locally with **Ollama
    bearscan scan
    ```
 
-3. **Go further:** install the [external tools](https://github.com/cristhianzl/bearscan/blob/main/docs/installation.md#add-external-tools) for history,
-   semgrep, and dependency checks, and point `--url` at a staging environment you own:
+3. **Go full:** let bearscan install the [external tools](https://github.com/cristhianzl/bearscan/blob/main/docs/external-tools.md) for git history,
+   semgrep, dependency, and TLS checks, or run them all from the Kali image instead:
 
    ```bash
-   bearscan scan --url https://staging.example.com
+   bearscan setup             # installs what is missing, after asking
+   bearscan scan              # now with every tool
+
+   bearscan scan --docker     # or: no installs, every tool runs inside Kali
    ```
 
 ## Installation
@@ -86,14 +90,14 @@ pipx install bearscan
 uv tool install bearscan
 ```
 
-On Kali Linux, add the packaged external tools in one go:
+Then add the external tools with one command, on macOS (Homebrew) or Kali, Debian, and Ubuntu (apt):
 
 ```bash
-sudo apt install -y pipx git gitleaks trufflehog testssl.sh sslscan whatweb
-pipx install semgrep
+bearscan setup
 ```
 
-osv-scanner, macOS with Homebrew, installing from source, reviewers, and upgrades are covered in the
+Prefer containers? `bearscan scan --docker` uses `ghcr.io/cristhianzl/bearscan`, a Kali image with every
+tool, for amd64 and arm64. Manual installs, reviewers, and upgrades are covered in the
 [installation guide](https://github.com/cristhianzl/bearscan/blob/main/docs/installation.md).
 
 ## Usage
@@ -106,6 +110,8 @@ bearscan scan --llm ollama                         # triage with a local model
 bearscan scan --no-review                          # deterministic checks only
 bearscan scan --json > run.json                    # machine-readable output
 bearscan scan --url https://staging.example.com    # TLS, certificate, and server checks
+bearscan scan --docker                             # every tool, inside the Kali image
+bearscan setup                                     # install the missing tools
 ```
 
 | Option | Description |
@@ -116,6 +122,7 @@ bearscan scan --url https://staging.example.com    # TLS, certificate, and serve
 | `--model`, `--llm-base-url` | Model and endpoint for the reviewer. |
 | `--max-review N` | Most findings sent to the reviewer (default: 60). |
 | `--json` | Print the run as JSON instead of the report. |
+| `--docker` | Run the tools inside the Kali image; the review still runs on your machine. |
 
 Every option, environment variable, and exit code is in the [usage guide](https://github.com/cristhianzl/bearscan/blob/main/docs/usage.md).
 
@@ -167,7 +174,7 @@ The full picture is in the [security model](https://github.com/cristhianzl/bears
 
 ## Documentation
 
-[Installation](https://github.com/cristhianzl/bearscan/blob/main/docs/installation.md) · [Kali Linux](https://github.com/cristhianzl/bearscan/blob/main/docs/kali-linux.md) · [Usage](https://github.com/cristhianzl/bearscan/blob/main/docs/usage.md) ·
+[Installation](https://github.com/cristhianzl/bearscan/blob/main/docs/installation.md) · [Kali Linux](https://github.com/cristhianzl/bearscan/blob/main/docs/kali-linux.md) · [Docker](https://github.com/cristhianzl/bearscan/blob/main/docs/docker.md) · [Usage](https://github.com/cristhianzl/bearscan/blob/main/docs/usage.md) ·
 [LLM triage](https://github.com/cristhianzl/bearscan/blob/main/docs/llm-triage.md) · [External tools](https://github.com/cristhianzl/bearscan/blob/main/docs/external-tools.md) · [Rules](https://github.com/cristhianzl/bearscan/blob/main/docs/rules.md) ·
 [Output format](https://github.com/cristhianzl/bearscan/blob/main/docs/output-format.md) · [Security model](https://github.com/cristhianzl/bearscan/blob/main/docs/security-model.md) ·
 [Architecture](https://github.com/cristhianzl/bearscan/blob/main/docs/architecture.md) · [Troubleshooting](https://github.com/cristhianzl/bearscan/blob/main/docs/troubleshooting.md)

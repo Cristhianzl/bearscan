@@ -56,6 +56,23 @@ The host or port is not reachable from your machine. Check the URL in a browser 
 testssl.sh needs one to three minutes per host and semgrep needs longer on large repositories. The live
 status line shows which tool is running.
 
+## Setup and Docker
+
+**`Docker was not found on PATH`**
+Install Docker Desktop on macOS, or the `docker.io` package on Linux, and make sure the Docker daemon is
+running. Or install the tools natively with `bearscan setup` and drop `--docker`.
+
+**`The bearscan container exited with code 125`**
+Docker could not start the container: usually the daemon is stopped, the image could not be downloaded, or
+the path is not shared with Docker Desktop (Settings, Resources, File sharing). The Docker error is printed
+right above.
+
+**`--docker --url http://localhost:...` cannot connect**
+Inside the container, `localhost` is the container. Use `host.docker.internal`, or run without `--docker`.
+
+**`bearscan setup` says it cannot install a tool**
+Your distribution does not package it. The table shows the manual install command, or use `--docker`.
+
 ## Output
 
 **Where are my runs?**

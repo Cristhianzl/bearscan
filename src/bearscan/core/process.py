@@ -1,5 +1,5 @@
 import subprocess
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 
 Runner = Callable[[list[str], str, Path, Mapping[str, str], float], "subprocess.CompletedProcess[str]"]
@@ -20,3 +20,8 @@ def run_command(
         timeout=timeout_s,
         check=False,
     )
+
+
+def run_interactive(argv: Sequence[str]) -> int:
+    # Why: installers prompt for sudo passwords and print progress, so they keep the user's terminal.
+    return subprocess.run(list(argv), check=False).returncode  # noqa: S603

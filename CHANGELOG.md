@@ -7,6 +7,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-11-29
+
+### Added
+
+- `bearscan setup` installs the missing external tools: one `brew install` on macOS, and `apt-get`, `pipx`
+  (or `uv`), and a SHA-256-verified osv-scanner download on Kali, Debian, and Ubuntu. `--dry-run` only shows
+  the plan and `--yes` skips the confirmation.
+- `bearscan scan --docker` runs every tool inside the official Kali image with the repository mounted
+  read-only, then triages the findings on the host with your own reviewer. `BEARSCAN_DOCKER_IMAGE` selects
+  another image.
+- A Kali Linux image with bearscan and all seven tools, published to `ghcr.io/cristhianzl/bearscan` for
+  amd64 and arm64 on every release.
+- An end-to-end workflow that runs every tool inside the image against real inputs on each change and every
+  week, to catch tools whose output format changes.
+
 ## [0.1.2] - 2026-11-29
 
 ### Changed
@@ -46,7 +61,8 @@ First public release.
 - Kali Linux support, including install instructions for every external tool.
 - Published on PyPI: `pipx install bearscan`.
 
-[Unreleased]: https://github.com/cristhianzl/bearscan/compare/v0.1.2...HEAD
+[Unreleased]: https://github.com/cristhianzl/bearscan/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/cristhianzl/bearscan/compare/v0.1.2...v0.2.0
 [0.1.2]: https://github.com/cristhianzl/bearscan/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/cristhianzl/bearscan/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/cristhianzl/bearscan/releases/tag/v0.1.0

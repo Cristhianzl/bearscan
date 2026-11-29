@@ -37,12 +37,17 @@ For `--path`:
 
 For `--url`, steps 3, 4, and 6 run with the URL tools; there is no review step.
 
+With `--docker`, steps 1 to 4 run inside the official Kali image (`bearscan scan --no-review --json` with the
+repository mounted read-only), and the host runs steps 5 and 6 on the returned findings. The review stage is
+the same function either way.
+
 ## Modules
 
 | Package | Responsibility |
 |---|---|
 | `bearscan.cli` | Typer command, option validation, and the live progress display. |
-| `bearscan.agents` | `orchestrator` runs the pipeline; `reviewer` batches findings for the LLM and applies the verdicts; `prompts` holds the reviewer instructions and JSON schema. |
+| `bearscan.agents` | `orchestrator` runs the pipeline; `container` runs it inside the Kali image for `--docker`; `reviewer` batches findings for the LLM and applies the verdicts; `prompts` holds the reviewer instructions and JSON schema. |
+| `bearscan.installer` | `bearscan setup`: install recipes per tool, the plan for the current system, and the verified osv-scanner download. |
 | `bearscan.checks` | Rule loading and validation, the line engine, file collection, secret masking helpers, and the evidence reader that serves masked context to tool adapters. |
 | `bearscan.adapters` | One module per external tool, plus detection on `PATH` (`execution`), the registry of tools per target type, and shared mappings (OWASP 2021 to 2025, CWE, CVSS). |
 | `bearscan.llm` | Providers behind one small protocol: Claude Code, Codex, Ollama, and OpenAI-compatible endpoints. |

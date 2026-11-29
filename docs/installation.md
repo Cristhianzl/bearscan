@@ -24,7 +24,7 @@ Every [GitHub release](https://github.com/cristhianzl/bearscan/releases/latest) 
 the source archive, and a `SHA256SUMS` file, and you can install straight from a tag:
 
 ```bash
-pipx install git+https://github.com/cristhianzl/bearscan.git@v0.1.2
+pipx install git+https://github.com/cristhianzl/bearscan.git@v0.2.0
 ```
 
 Check the install:
@@ -61,10 +61,35 @@ findings, set up one of these backends. See [LLM triage](llm-triage.md) for how 
 
 ## Add external tools
 
-Each tool adds coverage when it is on `PATH`. Missing tools are listed at the end of every report with the
-command that installs them. See [External tools](external-tools.md) for what each one contributes.
+Each tool adds coverage when it is on `PATH`. See [External tools](external-tools.md) for what each one
+contributes. There are three ways to get them.
 
-### Kali Linux
+### Let bearscan install them
+
+```bash
+bearscan setup              # shows the plan, asks, then installs what is missing
+bearscan setup --dry-run    # only show the plan
+bearscan setup --yes        # install without asking
+```
+
+`bearscan setup` detects your system and installs only the missing tools:
+
+| System | How |
+|---|---|
+| macOS with Homebrew | one `brew install` for every missing tool |
+| Kali, Debian, or Ubuntu | `sudo apt-get install` for packaged tools, `pipx install semgrep` (or `uv tool install`), and the osv-scanner release binary in `~/.local/bin`, verified against its published SHA-256 |
+| Anything else | prints the manual install command for each tool |
+
+Tools your distribution does not package are listed with their manual install command.
+
+### Use the Kali image instead
+
+With Docker installed, `bearscan scan --docker` runs every tool inside the official Kali image, and nothing
+else needs to be installed. See [Docker](docker.md).
+
+### Install them by hand
+
+#### Kali Linux
 
 ```bash
 sudo apt install -y gitleaks trufflehog testssl.sh sslscan whatweb
@@ -81,13 +106,13 @@ curl -fsSLo ~/.local/bin/osv-scanner \
 chmod +x ~/.local/bin/osv-scanner
 ```
 
-### macOS
+#### macOS
 
 ```bash
 brew install gitleaks trufflehog semgrep osv-scanner testssl sslscan whatweb
 ```
 
-### Other Linux distributions
+#### Other Linux distributions
 
 Use your package manager where the tool is packaged, `pipx install semgrep` for semgrep, and the release
 binaries from each project for gitleaks, trufflehog, and osv-scanner.

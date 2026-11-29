@@ -2,7 +2,11 @@
 
 ```text
 bearscan scan [--path DIR | --url URL] [OPTIONS]
+bearscan setup [--dry-run] [--yes]
 ```
+
+`bearscan setup` installs the external tools that are missing on your machine; see
+[Installation](installation.md#let-bearscan-install-them). The rest of this page covers `bearscan scan`.
 
 Choose one target:
 
@@ -35,6 +39,9 @@ bearscan scan --path ./my-repo --json > run.json
 
 # TLS, certificate, and server checks for a staging environment
 bearscan scan --url https://staging.example.com
+
+# Run every tool inside the official Kali image; the review still runs on your machine
+bearscan scan --docker
 ```
 
 ## Options
@@ -49,6 +56,7 @@ bearscan scan --url https://staging.example.com
 | `--llm-base-url URL` | backend default | Endpoint for `ollama` (`http://localhost:11434`) or `litellm` (`http://localhost:4000/v1`). |
 | `--max-review N` | `60` | Most findings sent to the reviewer, from 1 to 500. The rest stay unreviewed. |
 | `--json` | off | Print the run as JSON on stdout instead of the terminal report. |
+| `--docker` | off | Run the tools inside the bearscan Kali image (see [Docker](docker.md)). The LLM review still runs on your machine. |
 | `--version` | | Print the version and exit. |
 | `--help` | | Show help for a command. |
 
@@ -60,6 +68,7 @@ bearscan scan --url https://staging.example.com
 | `BEARSCAN_LLM_MODEL` | `--model` |
 | `BEARSCAN_LLM_BASE_URL` | `--llm-base-url` |
 | `BEARSCAN_LLM_API_KEY` | Bearer key for `litellm`. It has no flag on purpose, so it never lands in shell history. |
+| `BEARSCAN_DOCKER_IMAGE` | Image used by `--docker` instead of `ghcr.io/cristhianzl/bearscan:<version>`. |
 
 Command-line options take precedence over environment variables.
 
@@ -90,7 +99,7 @@ Review verdicts read as follows:
 | Code | Meaning |
 |---|---|
 | `0` | The scan finished. Findings do not change the exit code yet. |
-| `1` | Unexpected error. |
+| `1` | Unexpected error, the `--docker` container failed, or `bearscan setup` could not install a tool. |
 | `2` | Invalid usage: both `--path` and `--url`, an invalid `--url`, a missing `--path`, or `litellm` without `--model`. |
 
 A `--fail-on <severity>` option for CI pipelines is on the [roadmap](../README.md#roadmap).

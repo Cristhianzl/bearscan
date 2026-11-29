@@ -32,7 +32,13 @@ uv run pytest
 ```
 
 The external tools are optional for development. The test suite never runs them: adapters are tested
-against recorded tool output.
+against recorded tool output. To check the real tools, build the Kali image and run the end-to-end script,
+as the Docker workflow does:
+
+```bash
+docker build -t bearscan:local .
+tests/e2e/kali_smoke.sh bearscan:local
+```
 
 ## Project layout
 
@@ -117,5 +123,6 @@ contains a string that looks like a real credential. Then add the rule to the ta
 2. Bump `version` in `pyproject.toml`, run `uv lock`, and merge to `main`.
 3. Publish a GitHub release whose tag is `v<version>` and whose notes are that version's changelog
    section. The release workflow checks that the tag matches the package version, builds the sdist and
-   wheel once, publishes them to PyPI through Trusted Publishing (the `pypi` environment), and attaches
-   them to the release with a `SHA256SUMS` file.
+   wheel once, publishes them to PyPI through Trusted Publishing (the `pypi` environment), attaches them to
+   the release with a `SHA256SUMS` file, and publishes the Kali image to `ghcr.io/cristhianzl/bearscan`
+   for amd64 and arm64 with the version and `latest` tags.

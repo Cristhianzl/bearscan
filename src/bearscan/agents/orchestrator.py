@@ -1,6 +1,6 @@
 import secrets
 from collections.abc import Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Protocol
@@ -48,10 +48,7 @@ def run_code_audit(options: AuditOptions, observer: AuditObserver) -> ScanRun:
         CODE_ADAPTERS, str(options.root), options.toolbox, observer, EvidenceReader(options.root, rules)
     )
     findings = merge_findings([*scan.findings, *_without_overlaps(scan.findings, tools.findings)])
-    # Why: a CVE in a lockfile has no code context for the reviewer to judge, so it skips the LLM.
-    dependencies = [finding for finding in findings if finding.category == DEPENDENCY_CATEGORY]
-    reviewable = [finding for finding in findings if finding.category != DEPENDENCY_CATEGORY]
-    review = _review(reviewable, options, observer)
+    review = review_findings(findings, options.provider, options.max_review, observer)
     return ScanRun(
         run_id=_run_id(started),
         tool_version=__version__,
@@ -61,7 +58,7 @@ def run_code_audit(options: AuditOptions, observer: AuditObserver) -> ScanRun:
         files_scanned=scan.files_scanned,
         files_skipped=scan.files_skipped,
         coverage="partial" if scan.read_errors else "complete",
-        findings=merge_findings([*review.findings, *dependencies]),
+        findings=review.findings,
         reviewer=review.reviewer,
         reviewed=review.reviewed,
         review_cost_usd=review.cost_usd,
@@ -110,16 +107,19 @@ def _without_overlaps(native: Sequence[Finding], extra: Sequence[Finding]) -> li
     ]
 
 
-def _review(findings: Sequence[Finding], options: AuditOptions, observer: AuditObserver) -> ReviewOutcome:
-    unreviewed = ReviewOutcome(tuple(findings), None, 0, None, ())
-    if options.provider is None or not findings:
-        return unreviewed
-    observer.stage(
-        f"Reviewing {min(len(findings), options.max_review)} findings with {options.provider.name}"
-    )
-    agent = ReviewerAgent(options.provider, max_findings=options.max_review)
+def review_findings(
+    findings: Sequence[Finding], provider: LLMProvider | None, max_review: int, observer: AuditObserver
+) -> ReviewOutcome:
+    # Why: a CVE in a lockfile has no code context for the reviewer to judge, so it skips the LLM.
+    dependencies = [finding for finding in findings if finding.category == DEPENDENCY_CATEGORY]
+    reviewable = [finding for finding in findings if finding.category != DEPENDENCY_CATEGORY]
+    if provider is None or not reviewable:
+        return ReviewOutcome(merge_findings(findings), None, 0, None, ())
+    observer.stage(f"Reviewing {min(len(reviewable), max_review)} findings with {provider.name}")
+    agent = ReviewerAgent(provider, max_findings=max_review)
     try:
-        return agent.review(findings, observer.review_progress)
+        outcome = agent.review(reviewable, observer.review_progress)
     except LLMUnavailableError as exc:
         observer.warning(f"Review skipped: {exc}")
-        return ReviewOutcome(tuple(findings), None, 0, None, (f"Review skipped: {exc}",))
+        return ReviewOutcome(merge_findings(findings), None, 0, None, (f"Review skipped: {exc}",))
+    return replace(outcome, findings=merge_findings([*outcome.findings, *dependencies]))

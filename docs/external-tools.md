@@ -3,7 +3,8 @@
 bearscan wraps well-known open-source security tools. At every run it looks for each one on `PATH`, runs
 the ones it finds, and converts their output into bearscan findings with the same severity scale, CWE, and
 OWASP Top 10 2025 labels as the built-in rules. Nothing needs to be configured: install a tool and the next
-run uses it.
+run uses it. `bearscan setup` installs the missing ones for you, and `bearscan scan --docker` runs all of them
+inside the official Kali image without installing anything (see [Docker](docker.md)).
 
 - [Tools for `--path`](#tools-for---path)
 - [Tools for `--url`](#tools-for---url)
