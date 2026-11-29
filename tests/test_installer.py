@@ -24,12 +24,22 @@ def test_should_plan_one_brew_install_for_missing_tools_when_on_macos() -> None:
     plan = build_plan(system("darwin", {"brew", "gitleaks", "semgrep"}))
 
     [step] = plan.steps
-    assert step.argv == ("brew", "install", "trufflehog", "osv-scanner", "testssl", "sslscan", "whatweb")
+    assert step.argv == (
+        "brew",
+        "install",
+        "trufflehog",
+        "osv-scanner",
+        "trivy",
+        "testssl",
+        "sslscan",
+        "whatweb",
+        "nuclei",
+    )
     assert plan.installed == ("gitleaks", "semgrep")
 
 
 def test_should_use_apt_pipx_and_release_binary_when_on_kali() -> None:
-    packaged = {"gitleaks", "trufflehog", "testssl.sh", "sslscan", "whatweb"}
+    packaged = {"gitleaks", "trufflehog", "trivy", "testssl.sh", "sslscan", "whatweb", "nuclei"}
 
     plan = build_plan(system("linux", {"apt-get", "pipx"}, apt=packaged))
 
@@ -42,9 +52,11 @@ def test_should_use_apt_pipx_and_release_binary_when_on_kali() -> None:
         "-y",
         "gitleaks",
         "trufflehog",
+        "trivy",
         "testssl.sh",
         "sslscan",
         "whatweb",
+        "nuclei",
     )
     assert commands[2] == ("pipx", "install", "semgrep")
     assert plan.steps[3].download
@@ -56,22 +68,23 @@ def test_should_skip_sudo_and_list_unpackaged_tools_when_root_on_plain_debian() 
 
     assert plan.steps[1].argv == ("apt-get", "install", "-y", "gitleaks", "sslscan")
     assert ("uv", "tool", "install", "semgrep") in [step.argv for step in plan.steps]
-    assert set(plan.manual) == {"trufflehog", "testssl.sh", "whatweb"}
+    assert set(plan.manual) == {"trufflehog", "trivy", "testssl.sh", "whatweb", "nuclei"}
 
 
 def test_should_plan_nothing_when_every_tool_is_installed() -> None:
-    present = {"brew", "gitleaks", "trufflehog", "semgrep", "osv-scanner", "testssl", "sslscan", "whatweb"}
+    present = {"brew", "gitleaks", "trufflehog", "semgrep", "osv-scanner", "trivy", "testssl", "sslscan"}
+    present |= {"whatweb", "nuclei"}
 
     plan = build_plan(system("darwin", present))
 
-    assert (plan.steps, plan.manual, len(plan.installed)) == ((), (), 7)
+    assert (plan.steps, plan.manual, len(plan.installed)) == ((), (), 9)
 
 
 def test_should_mark_everything_manual_when_no_package_manager_is_known() -> None:
     plan = build_plan(system("linux", set()))
 
     assert plan.steps == ()
-    assert len(plan.manual) == 7
+    assert len(plan.manual) == 9
 
 
 def osv_transport(binary: bytes, published: str) -> httpx.MockTransport:
@@ -117,5 +130,8 @@ def test_should_show_plan_without_installing_when_dry_run(monkeypatch: pytest.Mo
     result = CliRunner().invoke(app, ["setup", "--dry-run"], env={"COLUMNS": "200", "NO_COLOR": "1"})
 
     assert result.exit_code == 0, result.output
-    assert "brew install gitleaks trufflehog semgrep osv-scanner testssl sslscan whatweb" in result.stdout
+    assert (
+        "brew install gitleaks trufflehog semgrep osv-scanner trivy testssl sslscan whatweb nuclei"
+        in result.stdout
+    )
     assert calls == []

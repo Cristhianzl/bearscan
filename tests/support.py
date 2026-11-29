@@ -6,7 +6,9 @@ from pathlib import Path
 
 from bearscan.adapters.base import EvidenceFn, ToolContext
 from bearscan.adapters.execution import Toolbox
+from bearscan.core.run import ToolStatus
 from bearscan.llm.base import LLMResponse, StructuredRequest
+from bearscan.web.checks import WebReport
 
 AWS_KEY = "AKIA" + "IOSFODNN7EXAMPLE"
 PEM_HEADER = "-----BEGIN " + "PRIVATE KEY-----"
@@ -118,3 +120,8 @@ OSV_REPORT = json.dumps(
         ]
     }
 )
+
+
+def no_web_checks(target: str, stage: Callable[[str], None]) -> WebReport:
+    status = ToolStatus(name="playwright", state="missing", detail="not installed")
+    return WebReport((), (f"Could not load {target}; the built-in web checks did not run.",), status)

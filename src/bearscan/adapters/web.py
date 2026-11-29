@@ -25,6 +25,7 @@ class UrlIssue:
     remediation: str
     cwe: str = "CWE-326"
     owasp: str = "A04:2025"
+    standards: tuple[str, ...] = WEB_CONFIGURATION_STANDARDS
 
 
 def validate_target_url(url: str) -> str:
@@ -58,5 +59,5 @@ def build_url_finding(target: str, issue: UrlIssue) -> Finding:
         location=Location(path=target, line=1, column=1),
         evidence=Evidence(snippet=snippet, context_start=1, context=(snippet,)),
         remediation=issue.remediation,
-        standards=WEB_CONFIGURATION_STANDARDS,
+        standards=issue.standards,
     )

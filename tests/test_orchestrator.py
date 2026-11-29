@@ -2,7 +2,16 @@ import json
 import subprocess
 from pathlib import Path
 
-from support import AWS_KEY, NO_TOOLS, OSV_REPORT, FakeProvider, ScriptedRunner, completed, write_tree
+from support import (
+    AWS_KEY,
+    NO_TOOLS,
+    OSV_REPORT,
+    FakeProvider,
+    ScriptedRunner,
+    completed,
+    no_web_checks,
+    write_tree,
+)
 
 from bearscan.adapters.execution import Toolbox
 from bearscan.agents.orchestrator import NO_URL_TOOLS_NOTE, AuditOptions, run_code_audit, run_url_audit
@@ -96,10 +105,12 @@ def test_should_keep_dependency_findings_out_of_llm_review_when_auditing(tmp_pat
 
 
 def test_should_report_partial_url_run_with_note_when_no_url_tool_is_installed() -> None:
-    run = run_url_audit("https://staging.example.com", RecordingObserver(), NO_TOOLS)
+    run = run_url_audit(
+        "https://staging.example.com", RecordingObserver(), NO_TOOLS, web_checks=no_web_checks
+    )
 
     assert (run.kind, run.coverage, run.findings) == ("url", "partial", ())
-    assert [status.state for status in run.tools] == ["missing", "missing", "missing"]
+    assert [status.state for status in run.tools] == ["missing"] * 5
     assert NO_URL_TOOLS_NOTE in run.notes
 
 

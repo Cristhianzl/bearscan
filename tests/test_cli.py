@@ -2,7 +2,7 @@ import json
 from pathlib import Path
 
 import pytest
-from support import write_tree
+from support import no_web_checks, write_tree
 from typer.testing import CliRunner
 
 from bearscan.cli.app import app
@@ -73,12 +73,16 @@ def test_should_scan_current_directory_when_no_target_is_given(
     assert run["findings"][0]["rule_id"] == "py.subprocess-shell"
 
 
-def test_should_list_missing_url_tools_when_none_is_installed(repo: Path) -> None:
+def test_should_list_missing_url_tools_when_none_is_installed(
+    repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("bearscan.agents.orchestrator.run_web_checks", no_web_checks)
+
     result = CliRunner().invoke(app, ["scan", "--url", "https://staging.example.com"], env=WIDE_TERMINAL)
 
     assert result.exit_code == 0, result.output
     assert "testssl.sh: not installed" in result.stdout
-    assert "No URL check ran" in result.stdout
+    assert "No external URL tool ran" in result.stdout
 
 
 def test_should_show_url_without_line_number_when_reporting_web_findings() -> None:

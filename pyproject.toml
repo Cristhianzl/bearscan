@@ -50,6 +50,11 @@ Changelog = "https://github.com/cristhianzl/bearscan/blob/main/CHANGELOG.md"
 [project.scripts]
 bearscan = "bearscan.cli.app:main"
 
+[project.optional-dependencies]
+browser = [
+    "playwright>=1.48",
+]
+
 [build-system]
 requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"

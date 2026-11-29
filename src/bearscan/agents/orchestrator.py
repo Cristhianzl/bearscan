@@ -1,5 +1,5 @@
 import secrets
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
@@ -19,9 +19,13 @@ from bearscan.core.models import Finding
 from bearscan.core.run import ScanRun
 from bearscan.llm.base import LLMProvider
 from bearscan.llm.errors import LLMUnavailableError
+from bearscan.web.checks import WebReport, run_web_checks
 
 RUN_ID_SUFFIX_BYTES = 3
-NO_URL_TOOLS_NOTE = "No URL check ran: install testssl.sh, sslscan, or whatweb to check a URL."
+NO_URL_TOOLS_NOTE = (
+    "No external URL tool ran: install testssl.sh, sslscan, whatweb, or nuclei for TLS and exposure checks."
+)
+WebChecks = Callable[[str, Callable[[str], None]], WebReport]
 
 
 class AuditObserver(Protocol):
@@ -71,17 +75,22 @@ def run_code_audit(options: AuditOptions, observer: AuditObserver) -> ScanRun:
 
 
 def run_url_audit(
-    target: str, observer: AuditObserver, toolbox: Toolbox | None = None, ignore_file: Path | None = None
+    target: str,
+    observer: AuditObserver,
+    toolbox: Toolbox | None = None,
+    ignore_file: Path | None = None,
+    web_checks: WebChecks | None = None,
 ) -> ScanRun:
     started = datetime.now(UTC)
     observer.stage(f"Checking {target}")
+    web = (web_checks or run_web_checks)(target, observer.stage)
     tools = run_adapters(URL_ADAPTERS, target, toolbox or Toolbox(), observer)
-    findings, ignore_notes = suppress_findings(
-        merge_findings(tools.findings), ignore_file or Path(IGNORE_FILE)
-    )
+    merged = merge_findings([*web.findings, *tools.findings])
+    findings, ignore_notes = suppress_findings(merged, ignore_file or Path(IGNORE_FILE))
+    statuses = (web.browser, *tools.statuses)
     ran = any(status.state == "ran" for status in tools.statuses)
-    complete = all(status.state in ("ran", "skipped") for status in tools.statuses)
-    notes = tools.notes if ran else (*tools.notes, NO_URL_TOOLS_NOTE)
+    complete = all(status.state in ("ran", "skipped") for status in statuses)
+    notes = (*web.notes, *tools.notes, *(() if ran else (NO_URL_TOOLS_NOTE,)))
     return ScanRun(
         run_id=_run_id(started),
         tool_version=__version__,
@@ -97,7 +106,7 @@ def run_url_audit(
         review_cost_usd=None,
         notes=(*notes, *ignore_notes),
         kind="url",
-        tools=tools.statuses,
+        tools=statuses,
     )
 
 

@@ -15,7 +15,9 @@ RECIPES = (
     Recipe("trufflehog", brew="trufflehog", apt="trufflehog"),
     Recipe("semgrep", brew="semgrep", pipx="semgrep"),
     Recipe("osv-scanner", brew="osv-scanner", release_binary=True),
+    Recipe("trivy", brew="trivy", apt="trivy"),
     Recipe("testssl.sh", brew="testssl", apt="testssl.sh"),
     Recipe("sslscan", brew="sslscan", apt="sslscan"),
     Recipe("whatweb", brew="whatweb", apt="whatweb"),
+    Recipe("nuclei", brew="nuclei", apt="nuclei"),
 )
