@@ -7,14 +7,18 @@ from rich.console import Console
 
 from bearscan import __version__
 from bearscan.agents.reviewer import DEFAULT_MAX_FINDINGS
-from bearscan.cli.audits import audit_path, audit_url, exit_with_usage_error
+from bearscan.cli.audits import ScanRequest, audit_path, audit_url, exit_with_usage_error
+from bearscan.cli.ignore_command import ignore
 from bearscan.cli.setup_command import setup
+from bearscan.core.severity import Severity
 from bearscan.core.store import save_run
 from bearscan.llm.factory import ProviderName, ProviderSettings
+from bearscan.report.sarif import write_sarif
 from bearscan.report.terminal import render_run
 from bearscan.report.theme import THEME
 
 API_KEY_ENV = "BEARSCAN_LLM_API_KEY"
+FINDINGS_EXIT = 3
 
 app = typer.Typer(name="bearscan", no_args_is_help=True, add_completion=False)
 
@@ -80,27 +84,53 @@ def scan(
             "--docker", help="Run the tools inside the bearscan Kali image; the LLM review still runs here."
         ),
     ] = False,
+    ignore_file: Annotated[
+        Path | None,
+        typer.Option(
+            "--ignore-file", dir_okay=False, help="Ignore file to use instead of <repo>/.bearscanignore."
+        ),
+    ] = None,
+    verify_secrets: Annotated[
+        bool,
+        typer.Option(
+            "--verify-secrets",
+            help="Let trufflehog check candidate secrets with their providers (sends them).",
+        ),
+    ] = False,
+    sarif: Annotated[
+        Path | None,
+        typer.Option("--sarif", dir_okay=False, help="Also write the findings as SARIF 2.1.0 here."),
+    ] = None,
+    fail_on: Annotated[
+        Severity | None,
+        typer.Option(
+            "--fail-on", help="Exit with code 3 when an actionable finding is this severe or worse."
+        ),
+    ] = None,
 ) -> None:
     """Audit a local repository or a URL you own, using every supported tool that is installed."""
     console = Console(theme=THEME, stderr=as_json)
     if path is not None and url is not None:
         exit_with_usage_error(console, "Pass either --path or --url, not both.")
+    settings = ProviderSettings(name=llm, model=model, base_url=base_url, api_key=os.environ.get(API_KEY_ENV))
+    request = ScanRequest(settings if review else None, max_review, docker, ignore_file, verify_secrets)
     if url is not None:
-        run = audit_url(console, url, docker)
+        run = audit_url(console, url, request)
     else:
-        settings = ProviderSettings(
-            name=llm, model=model, base_url=base_url, api_key=os.environ.get(API_KEY_ENV)
-        )
-        target = path or Path.cwd().resolve()
-        run = audit_path(console, target, settings if review else None, max_review, docker)
+        run = audit_path(console, path or Path.cwd().resolve(), request)
     saved_to = save_run(run)
+    if sarif is not None:
+        write_sarif(run, sarif)
     if as_json:
         typer.echo(run.model_dump_json(indent=2))
     else:
         render_run(console, run, saved_to)
+    if fail_on is not None and any(f.actionable and f.severity.rank <= fail_on.rank for f in run.findings):
+        raise typer.Exit(code=FINDINGS_EXIT)
 
 
 app.command()(setup)
+app.command()(ignore)
 
 
 def main() -> None:

@@ -41,6 +41,7 @@ SEVERITIES = {
 }
 CODE_CATEGORY = "code"
 DEFAULT_CWE = "CWE-noinfo"
+AUDIT_SEGMENT = "audit"
 DEFAULT_OWASP = "A06:2025"
 MAX_TITLE_CHARS = 120
 MAX_REMEDIATION_CHARS = 600
@@ -108,7 +109,7 @@ def build_semgrep_finding(result: SemgrepResult, root: Path, evidence: EvidenceF
         rule_id=rule,
         title=_first_sentence(message) or result.check_id.rsplit(".", 1)[-1],
         category=CODE_CATEGORY,
-        severity=SEVERITIES.get(result.extra.severity.upper(), Severity.MEDIUM),
+        severity=_severity(result),
         cwe=cwe,
         owasp=owasp_2025(as_strings(metadata.get("owasp")), DEFAULT_OWASP),
         location=Location(path=path, line=line, column=max(result.start.col, 1)),
@@ -120,3 +121,11 @@ def build_semgrep_finding(result: SemgrepResult, root: Path, evidence: EvidenceF
 
 def _first_sentence(message: str) -> str:
     return clip_text(message.split(". ", 1)[0].rstrip("."), MAX_TITLE_CHARS)
+
+
+def _severity(result: SemgrepResult) -> Severity:
+    # Why: semgrep "audit" rules mark code worth a look, not a confirmed weakness, so they rank as low.
+    subcategories = as_strings(result.extra.metadata.get("subcategory"))
+    if AUDIT_SEGMENT in result.check_id.split(".") or AUDIT_SEGMENT in subcategories:
+        return Severity.LOW
+    return SEVERITIES.get(result.extra.severity.upper(), Severity.MEDIUM)

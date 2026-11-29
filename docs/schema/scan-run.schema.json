@@ -87,6 +87,32 @@
           },
           "title": "Standards",
           "type": "array"
+        },
+        "file_role": {
+          "default": "code",
+          "enum": [
+            "code",
+            "test",
+            "migration",
+            "fixture",
+            "docs",
+            "example"
+          ],
+          "title": "File Role",
+          "type": "string"
+        },
+        "related_rules": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Related Rules",
+          "type": "array"
+        },
+        "suppressed": {
+          "default": false,
+          "title": "Suppressed",
+          "type": "boolean"
         }
       },
       "required": [

@@ -3,6 +3,7 @@ from pathlib import Path
 from support import AWS_KEY, PEM_HEADER, make_jwt, write_tree
 
 from bearscan.checks.engine import scan_path, scan_text
+from bearscan.checks.refine import refine_findings
 from bearscan.checks.rules import load_rules
 from bearscan.core.models import Finding
 from bearscan.core.severity import Severity
@@ -129,6 +130,7 @@ def test_should_sort_findings_by_severity_when_scanning_a_tree(tmp_path: Path) -
 def test_should_keep_only_the_targeted_finding_when_two_rules_flag_one_weakness(tmp_path: Path) -> None:
     write_tree(tmp_path, {"agent.py": "exec(completion.choices[0].message.content)\n"})
 
-    result = scan_path(tmp_path, RULES)
+    refined = refine_findings(scan_path(tmp_path, RULES).findings)
 
-    assert [f.rule_id for f in result.findings] == ["llm.output-to-code-execution"]
+    assert [f.rule_id for f in refined] == ["llm.output-to-code-execution"]
+    assert refined[0].related_rules == ("py.dynamic-code",)

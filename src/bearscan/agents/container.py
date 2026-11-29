@@ -2,7 +2,7 @@ import os
 import shutil
 import subprocess
 import threading
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from pathlib import Path
 
 from pydantic import ValidationError
@@ -33,14 +33,16 @@ def default_image() -> str:
     return os.environ.get(IMAGE_ENV) or f"{IMAGE_REPOSITORY}:{__version__}"
 
 
-def container_argv(docker: str, image: str, root: Path | None, url: str | None) -> list[str]:
+def container_argv(
+    docker: str, image: str, root: Path | None, url: str | None, extra: Sequence[str] = ()
+) -> list[str]:
     argv = [docker, "run", "--rm", "--env", f"{PROGRESS_ENV}={PROGRESS_LINES}"]
     if root is not None:
         # Why: read-only mount, so nothing inside the container can change the repository.
         argv += ["--volume", f"{root}:{CONTAINER_ROOT}:ro", image, "scan", "--path", CONTAINER_ROOT]
     else:
         argv += [image, "scan", "--url", str(url)]
-    return [*argv, "--no-review", "--json"]
+    return [*argv, *extra, "--no-review", "--json"]
 
 
 def scan_in_container(
@@ -48,6 +50,7 @@ def scan_in_container(
     root: Path | None = None,
     url: str | None = None,
     *,
+    extra: Sequence[str] = (),
     on_stage: StageFn | None = None,
     runner: ContainerRunner | None = None,
     which: Callable[[str], str | None] = shutil.which,
@@ -60,7 +63,7 @@ def scan_in_container(
         report(PULL_STAGE)
         _require_success(run_docker([docker, "pull", "--quiet", image], report), "Downloading the image")
     report("Starting the Kali container")
-    completed = run_docker(container_argv(docker, image, root, url), report)
+    completed = run_docker(container_argv(docker, image, root, url, extra), report)
     _require_success(completed, "The bearscan container")
     try:
         run = ScanRun.model_validate_json(completed.stdout)

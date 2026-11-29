@@ -9,7 +9,7 @@ from rich.text import Text
 
 from bearscan.core.models import Finding
 from bearscan.core.run import ScanRun, ToolStatus
-from bearscan.core.severity import Severity
+from bearscan.core.severity import Severity, Verdict
 from bearscan.report.theme import severity_badge, verdict_text
 
 DETAIL_SEVERITIES = frozenset({Severity.CRITICAL, Severity.HIGH})
@@ -51,7 +51,8 @@ def build_summary(run: ScanRun, actionable: Sequence[Finding]) -> Panel:
         )
         rows.append(
             Text.assemble(
-                ("Review    ", "muted"), build_review_line(run, len(run.findings) - len(actionable))
+                ("Review    ", "muted"),
+                build_review_line(run, sum(1 for f in run.findings if is_dismissed(f))),
             )
         )
     if run.tools:
@@ -89,7 +90,7 @@ def build_findings_table(findings: Sequence[Finding]) -> Table:
     for finding in findings:
         table.add_row(
             severity_badge(finding.severity),
-            Text(finding.title),
+            Text.assemble(finding.title, (finding_tags(finding), "muted")),
             Text(format_location(finding)),
             verdict_text(finding),
         )
@@ -102,6 +103,8 @@ def build_detail(finding: Finding) -> Panel:
         rows.append(Text.assemble(("why  ", "heading"), finding.review.rationale))
     fix = finding.review.fix if finding.review is not None and finding.review.fix else finding.remediation
     rows.append(Text.assemble(("fix  ", "heading"), fix))
+    if finding.related_rules:
+        rows.append(Text.assemble(("also ", "heading"), (", ".join(finding.related_rules), "muted")))
     labels = " | ".join((finding.cwe, finding.owasp, *finding.standards))
     location = f"{format_location(finding)}   {labels}"
     return Panel(
@@ -117,3 +120,14 @@ def build_detail(finding: Finding) -> Panel:
 def format_location(finding: Finding) -> str:
     path = finding.location.path
     return path if "://" in path else f"{path}:{finding.location.line}"
+
+
+def finding_tags(finding: Finding) -> str:
+    tags: list[str] = [finding.file_role] if finding.file_role != "code" else []
+    if finding.related_rules:
+        tags.append(f"+{len(finding.related_rules)} rules")
+    return f"  {' · '.join(tags)}" if tags else ""
+
+
+def is_dismissed(finding: Finding) -> bool:
+    return finding.review is not None and finding.review.verdict is Verdict.FALSE_POSITIVE

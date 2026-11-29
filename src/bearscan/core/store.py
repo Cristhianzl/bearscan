@@ -21,3 +21,15 @@ def save_run(run: ScanRun, directory: Path | None = None) -> Path:
     path.touch(mode=PRIVATE_FILE_MODE, exist_ok=True)
     path.write_text(run.model_dump_json(indent=2), encoding="utf-8")
     return path
+
+
+def latest_run(target: str, directory: Path | None = None) -> ScanRun | None:
+    # Why: run files are named by their UTC start time, so reverse name order is newest first.
+    for path in sorted((directory or default_runs_dir()).glob("*.json"), reverse=True):
+        try:
+            run = ScanRun.model_validate_json(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if run.target == target:
+            return run
+    return None

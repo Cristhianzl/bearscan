@@ -38,6 +38,7 @@ class ToolContext:
     runner: Runner
     timeout_s: float
     evidence: EvidenceFn | None = None
+    verify_secrets: bool = False
 
     def invoke(self, args: list[str], cwd: Path | None = None) -> "subprocess.CompletedProcess[str]":
         return self.runner([self.executable, *args], "", cwd or self.workdir, os.environ, self.timeout_s)

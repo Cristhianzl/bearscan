@@ -5,6 +5,7 @@ from pydantic import Field, TypeAdapter
 from bearscan.adapters.base import ToolContext, ToolModel, ToolOutcome, ToolSpec, parse_json, require_exit
 from bearscan.adapters.secrets import SecretHit, build_secret_finding, require_git_repository
 from bearscan.core.models import Finding
+from bearscan.core.severity import Severity
 
 SPEC = ToolSpec(
     name="trufflehog",
@@ -24,6 +25,7 @@ class TrufflehogSource(ToolModel):
 class TrufflehogResult(ToolModel):
     detector: str = Field(default="", alias="DetectorName")
     raw: str = Field(default="", alias="Raw")
+    verified: bool = Field(default=False, alias="Verified")
     metadata: dict[str, dict[str, TrufflehogSource]] = Field(default_factory=dict, alias="SourceMetadata")
 
 
@@ -33,8 +35,11 @@ RESULT = TypeAdapter(TrufflehogResult)
 def run_trufflehog(context: ToolContext) -> ToolOutcome:
     root = Path(context.target)
     require_git_repository(root)
-    # Why: verification sends each secret to its provider's API; bearscan keeps secret scanning offline.
-    completed = context.invoke(["git", root.resolve().as_uri(), "--json", "--no-update", "--no-verification"])
+    args = ["git", root.resolve().as_uri(), "--json", "--no-update"]
+    # Why: verification sends each candidate to its provider's API, so it only runs with --verify-secrets.
+    if not context.verify_secrets:
+        args.append("--no-verification")
+    completed = context.invoke(args)
     require_exit(completed, SPEC.name)
     return ToolOutcome(parse_trufflehog_output(completed.stdout))
 
@@ -58,5 +63,9 @@ def parse_trufflehog_output(text: str) -> tuple[Finding, ...]:
             commit=source.commit,
             excerpt=result.raw,
         )
-        findings.append(build_secret_finding(hit))
+        finding = build_secret_finding(hit)
+        if result.verified:
+            title = f"Live secret confirmed by its provider: {result.detector}"
+            finding = finding.model_copy(update={"severity": Severity.CRITICAL, "title": title})
+        findings.append(finding)
     return tuple(findings)

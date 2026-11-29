@@ -24,6 +24,7 @@ class ToolObserver(Protocol):
 class Toolbox:
     which: Callable[[str], str | None] = shutil.which
     runner: Runner = run_command
+    verify_secrets: bool = False
 
 
 @dataclass(frozen=True)
@@ -72,7 +73,15 @@ def _run_adapter(
     observer.stage(f"Running {spec.name}")
     try:
         with tempfile.TemporaryDirectory(prefix="bearscan-tool-") as workdir:
-            context = ToolContext(target, executable, Path(workdir), toolbox.runner, spec.timeout_s, evidence)
+            context = ToolContext(
+                target,
+                executable,
+                Path(workdir),
+                toolbox.runner,
+                spec.timeout_s,
+                evidence,
+                toolbox.verify_secrets,
+            )
             outcome = adapter.run(context)
     except ToolSkippedError as exc:
         return ToolStatus(name=spec.name, state="skipped", detail=str(exc)), None
