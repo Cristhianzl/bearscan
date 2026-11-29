@@ -39,7 +39,11 @@ def scan(
     path: Annotated[
         Path | None,
         typer.Option(
-            "--path", exists=True, file_okay=False, resolve_path=True, help="Local repository to audit."
+            "--path",
+            exists=True,
+            file_okay=False,
+            resolve_path=True,
+            help="Local repository to audit. Defaults to the current directory.",
         ),
     ] = None,
     url: Annotated[
@@ -72,15 +76,15 @@ def scan(
 ) -> None:
     """Audit a local repository or a URL you own, using every supported tool that is installed."""
     console = Console(theme=THEME, stderr=as_json)
-    if path is not None and url is None:
+    if path is not None and url is not None:
+        exit_with_usage_error(console, "Pass either --path or --url, not both.")
+    if url is not None:
+        run = audit_url(console, url)
+    else:
         settings = ProviderSettings(
             name=llm, model=model, base_url=base_url, api_key=os.environ.get(API_KEY_ENV)
         )
-        run = audit_path(console, path, settings if review else None, max_review)
-    elif url is not None and path is None:
-        run = audit_url(console, url)
-    else:
-        exit_with_usage_error(console, "Pass exactly one of --path or --url.")
+        run = audit_path(console, path or Path.cwd().resolve(), settings if review else None, max_review)
     saved_to = save_run(run)
     if as_json:
         typer.echo(run.model_dump_json(indent=2))

@@ -52,13 +52,25 @@ def test_should_reject_path_when_directory_does_not_exist(tmp_path: Path) -> Non
 
 
 @pytest.mark.parametrize(
-    "args",
-    [["--no-review"], ["--path", ".", "--url", "https://staging.example.com"], ["--url", "ftp://staging"]],
+    "args", [["--path", ".", "--url", "https://staging.example.com"], ["--url", "ftp://staging"]]
 )
 def test_should_exit_with_usage_error_when_target_options_are_invalid(repo: Path, args: list[str]) -> None:
     result = CliRunner().invoke(app, ["scan", *args], env=WIDE_TERMINAL)
 
     assert result.exit_code == 2
+
+
+def test_should_scan_current_directory_when_no_target_is_given(
+    repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(repo)
+
+    result = CliRunner().invoke(app, ["scan", "--no-review", "--json"])
+
+    assert result.exit_code == 0, result.output
+    run = json.loads(result.stdout)
+    assert run["target"] == str(repo.resolve())
+    assert run["findings"][0]["rule_id"] == "py.subprocess-shell"
 
 
 def test_should_list_missing_url_tools_when_none_is_installed(repo: Path) -> None:

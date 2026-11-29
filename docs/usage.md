@@ -1,20 +1,25 @@
 # Usage
 
 ```text
-bearscan scan (--path DIR | --url URL) [OPTIONS]
+bearscan scan [--path DIR | --url URL] [OPTIONS]
 ```
 
-Pass exactly one target:
+Choose one target:
 
 - `--path DIR` audits a local repository. Built-in rules always run; gitleaks, trufflehog, semgrep, and
-  osv-scanner run when installed; the LLM reviewer triages the results.
+  osv-scanner run when installed; the LLM reviewer triages the results. Without `--path` or `--url`,
+  bearscan audits the current directory, so `bearscan scan` from inside a repository is enough.
 - `--url URL` checks a dev or staging URL **you own or are authorized to test**, using testssl.sh, sslscan,
   and whatweb when installed.
 
 ## Examples
 
 ```bash
-# Full audit of a repository, triaged by Claude Code
+# Full audit of the repository you are in, triaged by Claude Code
+cd my-repo
+bearscan scan
+
+# Same, for a repository somewhere else
 bearscan scan --path ./my-repo
 
 # Deterministic checks only: no LLM involved
@@ -36,8 +41,8 @@ bearscan scan --url https://staging.example.com
 
 | Option | Default | Description |
 |---|---|---|
-| `--path DIR` | | Local repository to audit. Must be an existing directory. |
-| `--url URL` | | `http://` or `https://` URL to check. Embedded credentials (`user:pass@`) are refused. |
+| `--path DIR` | current directory | Local repository to audit. Must be an existing directory. |
+| `--url URL` | | `http://` or `https://` URL to check instead of a repository. Embedded credentials (`user:pass@`) are refused. |
 | `--review / --no-review` | `--review` | Let an LLM triage the findings. Applies to `--path` only. |
 | `--llm NAME` | `claude-code` | Reviewer backend: `claude-code`, `codex`, `ollama`, or `litellm`. |
 | `--model NAME` | backend default | Model passed to the backend. Required for `litellm`. |
@@ -86,7 +91,7 @@ Review verdicts read as follows:
 |---|---|
 | `0` | The scan finished. Findings do not change the exit code yet. |
 | `1` | Unexpected error. |
-| `2` | Invalid usage: no target or both targets, an invalid `--url`, a missing `--path`, or `litellm` without `--model`. |
+| `2` | Invalid usage: both `--path` and `--url`, an invalid `--url`, a missing `--path`, or `litellm` without `--model`. |
 
 A `--fail-on <severity>` option for CI pipelines is on the [roadmap](../README.md#roadmap).
 

@@ -7,6 +7,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-11-29
+
+### Changed
+
+- `bearscan scan` without `--path` or `--url` now audits the current directory, so running it from inside a
+  repository is enough. Passing both options is still an error.
+
 ## [0.1.1] - 2026-11-29
 
 ### Fixed
@@ -39,6 +46,7 @@ First public release.
 - Kali Linux support, including install instructions for every external tool.
 - Published on PyPI: `pipx install bearscan`.
 
-[Unreleased]: https://github.com/cristhianzl/bearscan/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/cristhianzl/bearscan/compare/v0.1.2...HEAD
+[0.1.2]: https://github.com/cristhianzl/bearscan/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/cristhianzl/bearscan/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/cristhianzl/bearscan/releases/tag/v0.1.0

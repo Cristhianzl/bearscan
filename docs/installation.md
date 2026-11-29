@@ -24,7 +24,7 @@ Every [GitHub release](https://github.com/cristhianzl/bearscan/releases/latest) 
 the source archive, and a `SHA256SUMS` file, and you can install straight from a tag:
 
 ```bash
-pipx install git+https://github.com/cristhianzl/bearscan.git@v0.1.1
+pipx install git+https://github.com/cristhianzl/bearscan.git@v0.1.2
 ```
 
 Check the install:

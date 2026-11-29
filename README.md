@@ -64,10 +64,11 @@ your existing **Claude Code** or **Codex** login, or fully locally with **Ollama
    pipx install bearscan
    ```
 
-2. **Scan** a repository. Without a reviewer installed, add `--no-review`:
+2. **Scan** the repository you are in. Without a reviewer installed, add `--no-review`:
 
    ```bash
-   bearscan scan --path ./my-repo
+   cd my-repo
+   bearscan scan
    ```
 
 3. **Go further:** install the [external tools](https://github.com/cristhianzl/bearscan/blob/main/docs/installation.md#add-external-tools) for history,
@@ -98,17 +99,18 @@ osv-scanner, macOS with Homebrew, installing from source, reviewers, and upgrade
 ## Usage
 
 ```bash
-bearscan scan --path ./my-repo                     # scan and triage with Claude Code
-bearscan scan --path ./my-repo --llm codex         # triage with Codex
-bearscan scan --path ./my-repo --llm ollama        # triage with a local model
-bearscan scan --path ./my-repo --no-review         # deterministic checks only
-bearscan scan --path ./my-repo --json > run.json   # machine-readable output
+bearscan scan                                      # scan the current directory, triage with Claude Code
+bearscan scan --path ./my-repo                     # scan another repository
+bearscan scan --llm codex                          # triage with Codex
+bearscan scan --llm ollama                         # triage with a local model
+bearscan scan --no-review                          # deterministic checks only
+bearscan scan --json > run.json                    # machine-readable output
 bearscan scan --url https://staging.example.com    # TLS, certificate, and server checks
 ```
 
 | Option | Description |
 |---|---|
-| `--path DIR` / `--url URL` | What to scan. Pass exactly one. |
+| `--path DIR` / `--url URL` | What to scan: a repository (default: the current directory) or a URL. |
 | `--review / --no-review` | Triage findings with an LLM (default: on). |
 | `--llm` | `claude-code` (default), `codex`, `ollama`, or `litellm`. |
 | `--model`, `--llm-base-url` | Model and endpoint for the reviewer. |
