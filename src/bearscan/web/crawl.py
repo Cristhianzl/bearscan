@@ -1,5 +1,6 @@
 import os
 import re
+import shutil
 from typing import TYPE_CHECKING
 from urllib.parse import urljoin, urlsplit
 
@@ -19,6 +20,7 @@ if TYPE_CHECKING:
     from playwright.sync_api import Browser, Playwright, Response
 
 CHROMIUM_ENV = "BEARSCAN_CHROMIUM"
+SYSTEM_BROWSERS = ("chromium", "chromium-browser", "google-chrome", "google-chrome-stable")
 NAVIGATION_TIMEOUT_MS = 20_000
 LINK = re.compile(r"""href\s*=\s*["']([^"'#\s]+)""", re.IGNORECASE)
 STATIC_SUFFIXES = (
@@ -113,10 +115,19 @@ def crawl_html(target: str, max_pages: int, client: httpx.Client) -> CrawlResult
 
 
 def _launch(playwright: "Playwright") -> "Browser":
+    from playwright.sync_api import Error as PlaywrightError
+
     executable = os.environ.get(CHROMIUM_ENV)
     if executable:
         return playwright.chromium.launch(executable_path=executable)
-    return playwright.chromium.launch()
+    try:
+        return playwright.chromium.launch()
+    except PlaywrightError:
+        # Why: without Playwright's own browser download, a system Chromium (Kali's apt package) works too.
+        system = next((path for name in SYSTEM_BROWSERS if (path := shutil.which(name))), None)
+        if system is None:
+            raise
+        return playwright.chromium.launch(executable_path=system)
 
 
 def _snapshot(response: "Response", target: str) -> Snapshot | None:

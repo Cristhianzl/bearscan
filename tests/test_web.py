@@ -149,3 +149,39 @@ def test_should_map_javascript_api_calls_and_find_exposure_when_browser_is_avail
     assert {"web.sensitive-fields", "web.cors-reflected-origin", "web.missing-csp"} <= rules
     assert any(rule.startswith("web.secret-") for rule in rules)
     assert AWS_KEY not in json.dumps([finding.model_dump() for finding in report.findings])
+
+
+class FakeChromium:
+    def __init__(self) -> None:
+        self.paths: list[str | None] = []
+
+    def launch(self, executable_path: str | None = None) -> str:
+        from playwright.sync_api import Error as PlaywrightError
+
+        self.paths.append(executable_path)
+        if executable_path is None:
+            raise PlaywrightError("Executable doesn't exist")
+        return f"browser:{executable_path}"
+
+
+class FakePlaywright:
+    def __init__(self) -> None:
+        self.chromium = FakeChromium()
+
+
+def test_should_fall_back_to_system_chromium_when_playwright_has_no_browser(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    pytest.importorskip("playwright")
+    from bearscan.web import crawl
+
+    playwright = FakePlaywright()
+    monkeypatch.delenv(crawl.CHROMIUM_ENV, raising=False)
+    monkeypatch.setattr(
+        crawl.shutil, "which", lambda name: "/usr/bin/chromium" if name == "chromium" else None
+    )
+
+    browser = crawl._launch(playwright)  # type: ignore[arg-type]
+
+    assert browser == "browser:/usr/bin/chromium"
+    assert playwright.chromium.paths == [None, "/usr/bin/chromium"]

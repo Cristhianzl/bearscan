@@ -1,11 +1,14 @@
+import sys
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 from bearscan.adapters.execution import locate
 from bearscan.adapters.registry import CODE_ADAPTERS, URL_ADAPTERS
 from bearscan.installer.recipes import RECIPES, Recipe
+from bearscan.installer.self_install import InstallMethod, browser_package_command
 
 SPECS = {adapter.spec.name: adapter.spec for adapter in (*CODE_ADAPTERS, *URL_ADAPTERS)}
+BROWSER = "playwright"
 
 
 @dataclass(frozen=True)
@@ -14,6 +17,9 @@ class SystemInfo:
     which: Callable[[str], str | None]
     is_root: bool
     apt_has: Callable[[str], bool]
+    browser_ready: bool = True
+    install_method: InstallMethod = "pip"
+    python: str = sys.executable
 
 
 @dataclass(frozen=True)
@@ -37,6 +43,12 @@ class InstallPlan:
 def build_plan(system: SystemInfo) -> InstallPlan:
     missing = [recipe for recipe in RECIPES if locate(SPECS[recipe.tool], system.which) is None]
     installed = tuple(recipe.tool for recipe in RECIPES if recipe not in missing)
+    tools = _tools_plan(missing, installed, system)
+    browser = _browser_plan(system)
+    return InstallPlan(tools.steps + browser.steps, tools.installed + browser.installed, tools.manual)
+
+
+def _tools_plan(missing: Sequence[Recipe], installed: tuple[str, ...], system: SystemInfo) -> InstallPlan:
     if not missing:
         return InstallPlan((), installed, ())
     if system.platform == "darwin" and system.which("brew"):
@@ -75,3 +87,18 @@ def _python_tool_installer(system: SystemInfo) -> tuple[str, ...] | None:
     if system.which("pipx"):
         return ("pipx", "install")
     return ("uv", "tool", "install") if system.which("uv") else None
+
+
+def _browser_plan(system: SystemInfo) -> InstallPlan:
+    if system.browser_ready:
+        return InstallPlan((), (BROWSER,), ())
+    package = InstallStep((BROWSER,), browser_package_command(system.install_method))
+    if system.platform.startswith("linux") and system.which("chromium"):
+        return InstallPlan((package,), (), ())
+    if system.platform.startswith("linux") and system.which("apt-get") and system.apt_has("chromium"):
+        sudo = () if system.is_root else ("sudo",)
+        return InstallPlan(
+            (package, InstallStep((BROWSER,), (*sudo, "apt-get", "install", "-y", "chromium"))), (), ()
+        )
+    download = InstallStep((BROWSER,), (system.python, "-m", "playwright", "install", "chromium"))
+    return InstallPlan((package, download), (), ())

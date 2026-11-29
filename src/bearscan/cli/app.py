@@ -11,6 +11,7 @@ from bearscan.cli.audits import ScanRequest, audit_path, audit_url, exit_with_us
 from bearscan.cli.ignore_command import ignore
 from bearscan.cli.report_command import report
 from bearscan.cli.setup_command import setup
+from bearscan.cli.update_command import update
 from bearscan.core.severity import Severity
 from bearscan.core.store import save_run
 from bearscan.llm.factory import ProviderName, ProviderSettings
@@ -133,6 +134,7 @@ def scan(
 app.command()(setup)
 app.command()(ignore)
 app.command()(report)
+app.command()(update)
 
 
 def main() -> None:
