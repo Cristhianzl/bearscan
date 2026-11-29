@@ -3,6 +3,7 @@ from pathlib import Path
 
 from bearscan.adapters.base import rule_id
 from bearscan.adapters.errors import ToolSkippedError
+from bearscan.adapters.standards import CREDENTIAL_STANDARDS
 from bearscan.core.fingerprint import secret_fingerprint
 from bearscan.core.models import Evidence, Finding, Location
 from bearscan.core.redaction import clip_text, mask_secret
@@ -43,6 +44,7 @@ def build_secret_finding(hit: SecretHit) -> Finding:
         location=Location(path=hit.path, line=line, column=max(hit.column, 1)),
         evidence=Evidence(snippet=snippet, context_start=line, context=(snippet,)),
         remediation=REMEDIATION,
+        standards=CREDENTIAL_STANDARDS,
     )
 
 

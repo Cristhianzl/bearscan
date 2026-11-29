@@ -54,6 +54,7 @@ def build_finding(
         location=Location(path=source.path, line=index + 1, column=match.start() + 1),
         evidence=build_evidence(source, index, rule.spec.redact_context),
         remediation=rule.spec.remediation,
+        standards=rule.spec.standards,
     )
 
 

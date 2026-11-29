@@ -39,7 +39,9 @@ def scan_path(root: Path, rules: Sequence[Rule]) -> EngineResult:
     notes = [GIT_AWARE_NOTE] if inventory.git_aware else []
     if errors:
         notes.append(f"{errors} files could not be read.")
-    return EngineResult(merge_findings(findings), scanned, inventory.skipped + skipped, errors, tuple(notes))
+    return EngineResult(
+        merge_findings(_most_specific(findings)), scanned, inventory.skipped + skipped, errors, tuple(notes)
+    )
 
 
 def scan_text(text: str, relative_path: str, rules: Sequence[Rule]) -> Iterator[Finding]:
@@ -73,3 +75,15 @@ def merge_findings(findings: Iterable[Finding]) -> tuple[Finding, ...]:
     for finding in findings:
         unique.setdefault(finding.id, finding)
     return tuple(sorted(unique.values(), key=lambda f: (f.severity.rank, f.location.path, f.location.line)))
+
+
+def _most_specific(findings: Iterable[Finding]) -> list[Finding]:
+    # Why: a generic rule and a targeted one (eval vs. eval of model output) on one line are one weakness;
+    # the targeted finding has the better title, remediation, and standards.
+    chosen: dict[tuple[str, int, str], Finding] = {}
+    for finding in findings:
+        key = (finding.location.path, finding.location.line, finding.cwe)
+        current = chosen.get(key)
+        if current is None or len(finding.standards) > len(current.standards):
+            chosen[key] = finding
+    return list(chosen.values())

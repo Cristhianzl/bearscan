@@ -124,3 +124,11 @@ def test_should_sort_findings_by_severity_when_scanning_a_tree(tmp_path: Path) -
     result = scan_path(tmp_path, RULES)
 
     assert [f.severity for f in result.findings] == [Severity.CRITICAL, Severity.LOW]
+
+
+def test_should_keep_only_the_targeted_finding_when_two_rules_flag_one_weakness(tmp_path: Path) -> None:
+    write_tree(tmp_path, {"agent.py": "exec(completion.choices[0].message.content)\n"})
+
+    result = scan_path(tmp_path, RULES)
+
+    assert [f.rule_id for f in result.findings] == ["llm.output-to-code-execution"]

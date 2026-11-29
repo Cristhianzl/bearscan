@@ -30,8 +30,9 @@ For `--path`:
 3. **Run external tools.** Each installed tool runs in a private temporary directory with a timeout. Its
    machine-readable output is parsed with typed models and converted into findings. A missing tool is
    reported, a failed tool is warned about, and neither stops the run.
-4. **Merge.** Findings are deduplicated by fingerprint (secrets by file and value) and semgrep results on a
-   line already covered by a built-in rule with the same CWE are dropped.
+4. **Merge.** Findings are deduplicated by fingerprint (secrets by file and value). On one line and CWE,
+   the most targeted built-in finding is kept, and semgrep results already covered by a built-in rule are
+   dropped.
 5. **Review.** Findings with code context go to the reviewer in batches of 20. Dependency findings skip it.
 6. **Report.** The run is printed (or emitted as JSON) and saved with private file permissions.
 

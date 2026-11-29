@@ -12,6 +12,11 @@ inside the official Kali image without installing anything (see [Docker](docker.
 - [Merging duplicates](#merging-duplicates)
 - [Network use](#network-use)
 
+Findings from these tools also carry extra OWASP labels where they apply: secrets found by gitleaks and
+trufflehog are labeled `API2:2023`, semgrep results get labels derived from their CWE (for example CWE-918 to
+`API7:2023`), and every `--url` finding is labeled `API8:2023`. See
+[standards coverage](rules.md#standards-coverage).
+
 ## Tools for `--path`
 
 ### gitleaks: secrets in git history
@@ -122,6 +127,9 @@ Timeouts are 15 minutes for gitleaks, trufflehog, and osv-scanner, 30 minutes fo
   *Secret in git history* finding.
 - **Code:** a semgrep result on the same file, line, and CWE as a built-in finding is dropped in favor of
   the built-in one, which carries a remediation written for that exact pattern.
+- **Built-in rules:** when a generic rule and a targeted one flag the same line with the same CWE (for
+  example `py.dynamic-code` and `llm.output-to-code-execution` on `exec(completion...)`), only the targeted
+  finding is kept.
 
 ## Network use
 

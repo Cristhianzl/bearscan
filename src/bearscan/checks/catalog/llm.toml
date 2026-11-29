@@ -1,0 +1,123 @@
+# LLM and AI agent applications: model output used as code or HTML, over-privileged agent tools, untrusted
+# models, provider keys shipped to browsers, and user input placed in system prompts.
+
+[[rule]]
+id = "llm.output-to-code-execution"
+title = "Model output executed as code"
+category = "llm"
+severity = "high"
+cwe = "CWE-95"
+owasp = "A05:2025"
+standards = ["LLM05:2025", "LLM10:2026", "ASI05:2026"]
+extensions = [".py", ".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs"]
+pattern = '''\b(?:eval|exec|Function)\s*\([^)\n]*\b(?:completion|choices\s*\[|message\.content|output_text|response\.text|generated_code|llm_output|llmOutput|ai_response|aiResponse)'''
+remediation = "Never execute model output. Parse it into a constrained structure (JSON with a schema) and map it to an allow-list of actions, or run generated code only in an isolated sandbox."
+
+[[rule]]
+id = "llm.output-to-html"
+title = "Model output rendered as raw HTML"
+category = "llm"
+severity = "medium"
+cwe = "CWE-79"
+owasp = "A05:2025"
+standards = ["LLM05:2025", "LLM10:2026"]
+extensions = [".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".vue", ".svelte"]
+pattern = '''(?:innerHTML|outerHTML|insertAdjacentHTML|dangerouslySetInnerHTML|document\.write|v-html)[^\n]*\b(?:completion|choices\s*\[|message\.content|output_text|aiResponse|llmResponse|llmOutput|modelOutput|assistantMessage)'''
+unless = '''(?i)sanitiz|DOMPurify'''
+remediation = "Treat model output as untrusted user input: render it as text, or convert markdown with a renderer that sanitizes HTML (for example DOMPurify) before inserting it."
+
+[[rule]]
+id = "llm.agent-shell-tool"
+title = "Agent given a shell or code interpreter tool"
+category = "llm"
+severity = "high"
+cwe = "CWE-250"
+owasp = "A06:2025"
+standards = ["LLM06:2025", "LLM03:2026", "ASI02:2026", "ASI05:2026"]
+extensions = [".py", ".js", ".ts", ".mjs", ".cjs"]
+pattern = '''\b(?:ShellTool|BashProcess|PythonREPLTool|PythonAstREPLTool|PythonREPL|TerminalTool|create_python_agent)\b|\bload_tools\s*\([^)\n]*["'](?:terminal|python_repl|bash)["']'''
+remediation = "Do not give an agent unrestricted shell or Python access. Expose narrow, purpose-built tools, run code in an isolated sandbox without secrets or network, and require human approval for side effects."
+
+[[rule]]
+id = "llm.dangerous-code-flag"
+title = "LLM framework allowed to run dangerous code or requests"
+category = "llm"
+severity = "high"
+cwe = "CWE-94"
+owasp = "A06:2025"
+standards = ["LLM06:2025", "LLM03:2026", "ASI05:2026"]
+extensions = [".py", ".js", ".ts", ".mjs", ".cjs"]
+pattern = '''\ballow_dangerous_(?:code|requests)\s*=\s*True\b|\ballowDangerous(?:Code|Requests)\s*:\s*true\b'''
+remediation = "Remove the dangerous opt-in. If the chain really needs to run generated code or arbitrary HTTP requests, isolate it in a sandbox and restrict the reachable hosts."
+
+[[rule]]
+id = "llm.dangerous-deserialization-flag"
+title = "Vector store loaded with unsafe deserialization"
+category = "llm"
+severity = "high"
+cwe = "CWE-502"
+owasp = "A08:2025"
+standards = ["LLM08:2025", "LLM09:2026", "ASI06:2026"]
+extensions = [".py"]
+pattern = '''\ballow_dangerous_deserialization\s*=\s*True\b'''
+remediation = "Only load index files you created and stored where nobody else can write. A pickled vector store from an untrusted source can run arbitrary code when it is loaded."
+
+[[rule]]
+id = "llm.trust-remote-code"
+title = "Model loaded with trust_remote_code=True"
+category = "llm"
+severity = "high"
+cwe = "CWE-494"
+owasp = "A08:2025"
+standards = ["LLM03:2025", "LLM04:2026", "ASI04:2026"]
+extensions = [".py"]
+pattern = '''\btrust_remote_code\s*=\s*True\b'''
+remediation = "Avoid trust_remote_code. If a model requires it, pin an exact reviewed revision (revision=\"<commit>\") and vendor the code you reviewed."
+
+[[rule]]
+id = "llm.unsafe-model-load"
+title = "Model weights loaded with pickle"
+category = "llm"
+severity = "medium"
+cwe = "CWE-502"
+owasp = "A08:2025"
+standards = ["LLM03:2025", "LLM04:2025", "LLM04:2026", "LLM05:2026", "ASI04:2026"]
+extensions = [".py"]
+pattern = '''\btorch\.load\s*\('''
+unless = '''weights_only\s*=\s*True'''
+remediation = "Load weights with torch.load(..., weights_only=True), or prefer the safetensors format, so a tampered model file cannot run code."
+
+[[rule]]
+id = "llm.browser-exposed-key"
+title = "LLM SDK allowed to run in the browser"
+category = "llm"
+severity = "high"
+cwe = "CWE-522"
+owasp = "A07:2025"
+standards = ["LLM02:2025", "LLM02:2026", "LLM10:2025", "LLM06:2026"]
+extensions = [".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".vue", ".svelte"]
+pattern = '''\bdangerouslyAllowBrowser\s*:\s*true\b'''
+remediation = "Call the model from your server and keep the provider key there. Anyone can copy a key shipped to the browser and run up your bill."
+
+[[rule]]
+id = "llm.public-env-llm-key"
+title = "LLM provider key exposed through a public build-time env prefix"
+category = "llm"
+severity = "high"
+cwe = "CWE-200"
+owasp = "A02:2025"
+standards = ["LLM02:2025", "LLM02:2026", "LLM10:2025", "LLM06:2026"]
+pattern = '''\b(?:NEXT_PUBLIC|VITE|REACT_APP|EXPO_PUBLIC|NUXT_PUBLIC|GATSBY|PUBLIC)_[A-Z0-9_]*(?:OPENAI|ANTHROPIC|CLAUDE|GEMINI|GOOGLE_AI|GROQ|MISTRAL|COHERE|OPENROUTER|DEEPSEEK|XAI|PERPLEXITY|HUGGINGFACE|HF|REPLICATE|TOGETHER|FIREWORKS)[A-Z0-9_]*(?:KEY|TOKEN)\b'''
+remediation = "Variables with a public prefix are bundled into the browser. Rename it without the prefix, read it only in server code, and rotate the key if it was ever deployed."
+
+[[rule]]
+id = "llm.user-input-in-system-prompt"
+title = "User input interpolated into a system prompt"
+category = "llm"
+severity = "medium"
+cwe = "CWE-1427"
+owasp = "A05:2025"
+standards = ["LLM01:2025", "LLM01:2026", "ASI01:2026"]
+extensions = [".py", ".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs"]
+pattern = '''role["']?\s*:\s*["']system["'][^}\n]*(?:\{|\$\{)[^}\n]*\b(?:request|req\.|params|query|body|user_input|userInput|input)\b'''
+remediation = "Keep the system prompt fixed. Put user content in a separate user message, delimit it as data, and enforce permissions outside the model."

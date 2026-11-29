@@ -1,6 +1,7 @@
 from pydantic import BaseModel, ConfigDict, Field
 
 from bearscan.core.severity import Severity, Verdict
+from bearscan.core.standards import StandardId
 
 
 class FrozenModel(BaseModel):
@@ -40,6 +41,7 @@ class Finding(FrozenModel):
     evidence: Evidence
     remediation: str
     review: Review | None = None
+    standards: tuple[StandardId, ...] = ()
 
     @property
     def actionable(self) -> bool:

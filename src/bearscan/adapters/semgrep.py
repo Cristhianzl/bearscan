@@ -14,6 +14,7 @@ from bearscan.adapters.base import (
     rule_id,
 )
 from bearscan.adapters.mapping import as_strings, first_cwe, owasp_2025
+from bearscan.adapters.standards import standards_for_cwe
 from bearscan.core.fingerprint import compute_fingerprint
 from bearscan.core.models import Evidence, Finding, Location
 from bearscan.core.redaction import clip_text
@@ -101,17 +102,19 @@ def build_semgrep_finding(result: SemgrepResult, root: Path, evidence: EvidenceF
     proof = found or Evidence(snippet="", context_start=line, context=())
     message = " ".join(result.extra.message.split())
     rule = rule_id(SPEC.name, result.check_id)
+    cwe = first_cwe(as_strings(metadata.get("cwe")), DEFAULT_CWE)
     return Finding(
         id=compute_fingerprint(rule, path, proof.snippet or str(line), ""),
         rule_id=rule,
         title=_first_sentence(message) or result.check_id.rsplit(".", 1)[-1],
         category=CODE_CATEGORY,
         severity=SEVERITIES.get(result.extra.severity.upper(), Severity.MEDIUM),
-        cwe=first_cwe(as_strings(metadata.get("cwe")), DEFAULT_CWE),
+        cwe=cwe,
         owasp=owasp_2025(as_strings(metadata.get("owasp")), DEFAULT_OWASP),
         location=Location(path=path, line=line, column=max(result.start.col, 1)),
         evidence=proof,
         remediation=clip_text(message, MAX_REMEDIATION_CHARS),
+        standards=standards_for_cwe(cwe),
     )
 
 

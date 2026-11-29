@@ -39,6 +39,7 @@ The schema may gain fields in minor releases; consumers should ignore fields the
 | `location` | object | `path` (relative to the repository, or the URL), `line`, and `column`, both starting at 1. |
 | `evidence` | object | `snippet` (the masked flagged line), `context` (masked surrounding lines), and `context_start` (line number of the first context line). |
 | `remediation` | string | What to do about it. |
+| `standards` | array of string | Other OWASP labels that apply, such as `API8:2023`, `LLM05:2025`, `LLM10:2026`, or `ASI05:2026`. Empty when none apply. See [standards coverage](rules.md#standards-coverage). |
 | `review` | object or null | The reviewer's verdict, described below, or `null` when not reviewed. |
 
 ### Review

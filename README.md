@@ -40,9 +40,14 @@ your existing **Claude Code** or **Codex** login, or fully locally with **Ollama
 - **Secrets, now and in history.** 15 secret detectors with masking everywhere, plus
   [gitleaks and trufflehog](https://github.com/cristhianzl/bearscan/blob/main/docs/external-tools.md#tools-for---path) to find keys in commits you deleted
   long ago. A key found by several tools is reported once.
-- **Code weaknesses mapped to standards.** [37 built-in rules](https://github.com/cristhianzl/bearscan/blob/main/docs/rules.md) for secrets,
-  JavaScript/TypeScript, and Python, plus semgrep's security rulesets, all labeled with CWE and
-  [OWASP Top 10 2025](https://github.com/cristhianzl/bearscan/blob/main/docs/rules.md#owasp-top-10-2025-coverage).
+- **Mapped to every relevant OWASP list.** [47 built-in rules](https://github.com/cristhianzl/bearscan/blob/main/docs/rules.md) for secrets,
+  JavaScript/TypeScript, Python, and LLM and AI agent applications, plus semgrep's security rulesets. Each
+  finding carries its CWE, its OWASP Top 10 2025 category, and, where it applies, the OWASP API Security
+  Top 10 2023, LLM Top 10 2025 and 2026, and Agentic Top 10 2026 labels
+  ([coverage](https://github.com/cristhianzl/bearscan/blob/main/docs/rules.md#standards-coverage)).
+- **AI apps and agents.** Catches model output executed as code or rendered as HTML, agents with shell
+  tools, `trust_remote_code=True`, pickled models and vector stores, LLM keys shipped to browsers, and user
+  input in system prompts.
 - **Vulnerable dependencies.** osv-scanner checks your lockfiles and names the version that fixes each
   advisory.
 - **Staging checks.** `--url` runs testssl.sh (or sslscan) and whatweb for protocols, ciphers,

@@ -63,6 +63,7 @@ category = "crypto"
 severity = "high"
 cwe = "CWE-295"
 owasp = "A04:2025"
+standards = ["API10:2023"]
 extensions = [".py"]
 pattern = '''\bverify\s*=\s*False\b|\bssl\._create_unverified_context\b|\bCERT_NONE\b'''
 remediation = "Keep verification on; point verify= at your private CA bundle instead of disabling it."
@@ -74,6 +75,7 @@ category = "misconfiguration"
 severity = "medium"
 cwe = "CWE-489"
 owasp = "A02:2025"
+standards = ["API8:2023"]
 extensions = [".py"]
 pattern = '''^\s*DEBUG\s*=\s*True\b|\.run\s*\([^)]*\bdebug\s*=\s*True'''
 remediation = "Read the debug flag from the environment and default it to off; debug pages leak code, settings and secrets."
@@ -85,6 +87,7 @@ category = "auth"
 severity = "high"
 cwe = "CWE-347"
 owasp = "A07:2025"
+standards = ["API2:2023"]
 extensions = [".py"]
 pattern = '''["']verify_signature["']\s*:\s*False|\balgorithms\s*=\s*\[\s*["']none["']'''
 remediation = "Verify every token with a pinned algorithm list and validate exp, aud and iss."
@@ -108,6 +111,7 @@ category = "misconfiguration"
 severity = "medium"
 cwe = "CWE-942"
 owasp = "A02:2025"
+standards = ["API8:2023"]
 extensions = [".py"]
 pattern = '''\ballow_origins\s*=\s*\[\s*["']\*["']|\bCORS\s*\(\s*\w+\s*\)|["']Access-Control-Allow-Origin["']\]?\s*[:=]\s*["']\*["']'''
 remediation = "Configure an explicit allow-list of origins; never combine a wildcard with credentials."
@@ -119,6 +123,7 @@ category = "misconfiguration"
 severity = "low"
 cwe = "CWE-1327"
 owasp = "A02:2025"
+standards = ["API8:2023"]
 extensions = [".py"]
 pattern = '''\bhost\s*=\s*["']0\.0\.0\.0["']'''
 remediation = "Bind to 127.0.0.1 for local services, or make the bind address configurable and put the service behind a proxy."

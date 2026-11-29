@@ -3,6 +3,7 @@ from urllib.parse import urlsplit
 
 from bearscan.adapters.base import rule_id
 from bearscan.adapters.errors import ToolSkippedError
+from bearscan.adapters.standards import WEB_CONFIGURATION_STANDARDS
 from bearscan.core.fingerprint import compute_fingerprint
 from bearscan.core.models import Evidence, Finding, Location
 from bearscan.core.redaction import clip_text
@@ -57,4 +58,5 @@ def build_url_finding(target: str, issue: UrlIssue) -> Finding:
         location=Location(path=target, line=1, column=1),
         evidence=Evidence(snippet=snippet, context_start=1, context=(snippet,)),
         remediation=issue.remediation,
+        standards=WEB_CONFIGURATION_STANDARDS,
     )

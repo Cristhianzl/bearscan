@@ -78,7 +78,8 @@ remediation = "Pass the command as a list of arguments without a shell, and vali
 Any rule can set `unless`, a pattern that skips lines matching it. Secret rules can also set
 `secret = true` (mask the match), a named group `(?P<secret>...)` to mask
 only part of it, `fallback = true` (run after the specific rules and skip what they already matched),
-`min_entropy`, `redact_context = true`, and `classifier = "jwt"`. The full field list is in
+`min_entropy`, `redact_context = true`, and `classifier = "jwt"`. Add `standards = ["API8:2023", ...]` when
+the rule also matches the OWASP API Security, LLM, or Agentic lists. The full field list is in
 [docs/rules.md](docs/rules.md#rule-format).
 
 Every new or changed rule needs tests in `tests/test_engine.py`: one case that must match and one

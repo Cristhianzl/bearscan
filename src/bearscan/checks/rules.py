@@ -9,10 +9,11 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from bearscan.checks.errors import RuleLoadError
 from bearscan.core.severity import Severity
+from bearscan.core.standards import StandardId
 
 CATALOG_PACKAGE = "bearscan.checks"
 CATALOG_DIR = "catalog"
-CATALOG_FILES = ("secrets.toml", "javascript.toml", "python.toml")
+CATALOG_FILES = ("secrets.toml", "javascript.toml", "python.toml", "llm.toml")
 
 
 class RuleSpec(BaseModel):
@@ -33,6 +34,7 @@ class RuleSpec(BaseModel):
     redact_context: bool = False
     min_entropy: float | None = None
     classifier: Literal["jwt"] | None = None
+    standards: tuple[StandardId, ...] = ()
 
 
 @dataclass(frozen=True)

@@ -102,7 +102,8 @@ def build_detail(finding: Finding) -> Panel:
         rows.append(Text.assemble(("why  ", "heading"), finding.review.rationale))
     fix = finding.review.fix if finding.review is not None and finding.review.fix else finding.remediation
     rows.append(Text.assemble(("fix  ", "heading"), fix))
-    location = f"{format_location(finding)}   {finding.cwe} | {finding.owasp}"
+    labels = " | ".join((finding.cwe, finding.owasp, *finding.standards))
+    location = f"{format_location(finding)}   {labels}"
     return Panel(
         Group(*rows),
         title=Text.assemble(severity_badge(finding.severity), " ", finding.title),

@@ -21,6 +21,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   amd64 and arm64 on every release.
 - An end-to-end workflow that runs every tool inside the image against real inputs on each change and every
   week, to catch tools whose output format changes.
+- Ten rules for LLM and AI agent applications: model output executed as code or rendered as raw HTML, agents
+  given shell or code interpreter tools, dangerous-code and unsafe-deserialization opt-ins, models loaded with
+  `trust_remote_code=True` or pickle, LLM SDKs and provider keys exposed to browsers, and user input placed in
+  system prompts.
+- A `standards` field on every finding with the other OWASP lists it belongs to: API Security Top 10 2023,
+  Top 10 for LLM Applications 2025 and 2026, and Top 10 for Agentic Applications 2026. Tool findings get
+  labels from their CWE, and the report shows them next to the CWE and OWASP 2025 category.
 
 ## [0.1.2] - 2026-11-29
 
