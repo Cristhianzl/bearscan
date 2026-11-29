@@ -121,3 +121,30 @@ def test_should_run_nuclei_with_safe_tags_and_no_interactsh(tmp_path: Path) -> N
     assert "-ni" in argv
     assert "intrusive" in argv[argv.index("-etags") + 1]
     assert outcome.findings == ()
+
+
+def test_should_exclude_exploit_template_classes_from_nuclei(tmp_path: Path) -> None:
+    runner = ScriptedRunner(lambda _: completed())
+
+    run_nuclei(tool_context("http://127.0.0.1:8088/", runner, tmp_path / "work"))
+
+    argv = runner.calls[0][0]
+    excluded = set(argv[argv.index("-etags") + 1].split(","))
+    assert {"cve", "rce", "lfi", "traversal", "sqli", "xss", "ssrf"} <= excluded
+
+
+def test_should_download_templates_once_when_nuclei_has_none(tmp_path: Path) -> None:
+    replies = iter(
+        [
+            completed(returncode=1, stderr="[FTL] Could not run nuclei: no templates provided for scan"),
+            completed(),
+            completed(),
+        ]
+    )
+    runner = ScriptedRunner(lambda _: next(replies))
+
+    outcome = run_nuclei(tool_context("http://127.0.0.1:8088/", runner, tmp_path / "work"))
+
+    assert runner.calls[1][0][1:] == ["-update-templates", "-silent"]
+    assert len(runner.calls) == 3
+    assert outcome.notes == ("nuclei templates were downloaded on this first run.",)

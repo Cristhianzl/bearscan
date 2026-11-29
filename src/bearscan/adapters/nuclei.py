@@ -22,9 +22,14 @@ SPEC = ToolSpec(
     timeout_s=900.0,
 )
 REPORT_NAME = "nuclei.jsonl"
-# Why: only templates that read configuration and exposed files; none that fuzz, brute-force, or exploit.
+# Why: only templates that read configuration and exposed files; exploit templates (traversal, injection,
+# CVE payloads) also carry exposure tags, so their classes are excluded by name.
 SAFE_TAGS = "exposure,misconfig,config,cors,cookie,disclosure,headers,ssl,tls"
-EXCLUDED_TAGS = "intrusive,dos,fuzz,bruteforce,brute-force,oast"
+EXCLUDED_TAGS = (
+    "intrusive,dos,fuzz,bruteforce,brute-force,oast,cve,rce,lfi,rfi,traversal,sqli,xss,ssrf,ssti,xxe,"
+    "injection,deserialization,auth-bypass,default-login"
+)
+NO_TEMPLATES = "no templates provided"
 RATE_LIMIT = "20"
 SEVERITIES = {
     "critical": Severity.CRITICAL,
@@ -55,9 +60,17 @@ def run_nuclei(context: ToolContext) -> ToolOutcome:
     report = context.workdir / REPORT_NAME
     args = ["-u", context.target, "-jsonl", "-silent", "-nc", "-duc", "-ni", "-o", str(report)]
     args += ["-severity", "low,medium,high,critical", "-tags", SAFE_TAGS, "-etags", EXCLUDED_TAGS]
-    require_exit(context.invoke([*args, "-rl", RATE_LIMIT, "-timeout", "10"]), SPEC.name)
+    args += ["-rl", RATE_LIMIT, "-timeout", "10"]
+    completed = context.invoke(args)
+    notes: tuple[str, ...] = ()
+    if completed.returncode != 0 and NO_TEMPLATES in completed.stdout + completed.stderr:
+        # Why: a fresh nuclei install has no templates, and -duc keeps it from fetching them on its own.
+        require_exit(context.invoke(["-update-templates", "-silent"]), SPEC.name)
+        completed = context.invoke(args)
+        notes = ("nuclei templates were downloaded on this first run.",)
+    require_exit(completed, SPEC.name)
     text = read_report(report, SPEC.name) if report.exists() else ""
-    return ToolOutcome(parse_nuclei_report(text))
+    return ToolOutcome(parse_nuclei_report(text), notes)
 
 
 def parse_nuclei_report(text: str) -> tuple[Finding, ...]:
