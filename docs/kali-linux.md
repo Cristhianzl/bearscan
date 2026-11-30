@@ -25,12 +25,15 @@ Let bearscan install everything that is missing (it asks for your sudo password 
 bearscan setup
 ```
 
-It runs `apt-get install` for gitleaks, trufflehog, testssl.sh, sslscan, and whatweb, `pipx install semgrep`,
-and downloads osv-scanner into `~/.local/bin` after checking its SHA-256. To do the same by hand:
+It runs `apt-get install` for gitleaks, trufflehog, trivy, testssl.sh, sslscan, whatweb, and nuclei,
+`pipx install semgrep`, and downloads osv-scanner into `~/.local/bin` after checking its SHA-256. For the
+`--url` browser crawl it adds Playwright to bearscan's environment (`pipx inject bearscan playwright`) and
+Kali's `chromium` package, which bearscan finds on its own. To do the same by hand:
 
 ```bash
-sudo apt install -y gitleaks trufflehog testssl.sh sslscan whatweb
+sudo apt install -y gitleaks trufflehog trivy testssl.sh sslscan whatweb nuclei chromium
 pipx install semgrep
+pipx inject bearscan playwright
 
 mkdir -p ~/.local/bin
 arch="$(dpkg --print-architecture)"   # amd64 or arm64
@@ -61,7 +64,7 @@ bearscan scan --path ~/code/my-repo --no-review
 The summary panel should list every tool with a result count:
 
 ```text
-Tools     gitleaks (2)   trufflehog (1)   semgrep (2)   osv-scanner (5)
+Tools     gitleaks (2)   trufflehog (1)   semgrep (2)   trivy (1)   osv-scanner (5)
 ```
 
 A tool shown as `missing` prints its install command at the end of the report.
@@ -72,8 +75,19 @@ A tool shown as `missing` prints its install command at the end of the report.
 bearscan scan --url https://staging.example.com
 ```
 
-testssl.sh takes one to three minutes per host. sslscan runs only if testssl.sh is unavailable, and whatweb
-reports version strings exposed by the server. Only scan hosts you own or are authorized to test.
+bearscan first maps the site in headless Chromium and checks headers, cookies, CORS, and the data its API
+calls return. Then testssl.sh checks TLS (one to three minutes per host; sslscan runs only if testssl.sh is
+unavailable), whatweb reports version strings exposed by the server, and nuclei looks for exposed files
+with read-only templates (it downloads its templates on the first run). Only scan hosts you own or are
+authorized to test.
+
+## 6. Keep it current
+
+```bash
+bearscan update
+```
+
+It upgrades bearscan through pipx. The tools follow your usual `sudo apt upgrade`.
 
 ## Running Kali in a virtual machine
 

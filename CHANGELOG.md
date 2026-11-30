@@ -7,10 +7,35 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
-## [0.2.1] - 2026-11-29
+## [0.3.0] - 2026-11-29
 
 ### Added
 
+- Built-in `--url` checks that need no external tool: a headless Chromium (Playwright) maps up to 15
+  same-origin pages and the API calls they make, then bearscan checks security headers, cookie flags, CORS
+  (with a test `Origin`), sensitive fields such as `password_hash` in JSON responses (API3:2023), and secrets
+  in API responses, masked. Without Playwright it reads HTML links instead. Install it with
+  `bearscan[browser]` or `bearscan setup`.
+- trivy for infrastructure-as-code misconfigurations (Dockerfiles, Kubernetes, Helm, Terraform,
+  CloudFormation) on `--path`, and nuclei with read-only exposure templates (`.env`, `.git/config`, and
+  similar) on `--url`. Both are installed by `bearscan setup` and shipped in the Kali image.
+- `--sarif FILE` writes the open findings as SARIF 2.1.0 for GitHub code scanning, with
+  `security-severity` scores and stable fingerprints.
+- `--fail-on SEVERITY` exits with code 3 when an open finding at or above that severity remains.
+- A GitHub Action (`uses: cristhianzl/bearscan@v0.3.0`) that runs the Kali image on the checked-out
+  repository or a URL, writes SARIF, and fails on the chosen severity.
+- `.bearscanignore` to accept findings per repository by fingerprint, rule, or path glob. Suppressed
+  findings stay in the JSON with `"suppressed": true` and are left out of the report, the review, SARIF,
+  and `--fail-on`. `bearscan ignore` writes the file, and `bearscan ignore --dismissed` records what the
+  reviewer called false positive in the last run. `--ignore-file` points to another file.
+- `bearscan report --pdf FILE`: an executive PDF of a saved run with severity counts, top risks, OWASP Top 10
+  2025 and API/LLM/Agentic coverage, the findings, details of critical and high ones, the related ISO/IEC
+  27001:2022 and SOC 2 controls, and the methodology.
+- `bearscan update` upgrades bearscan with the tool that installed it (uv, pipx, or pip) and checks that the
+  new version took; `--check` only reports.
+- `--verify-secrets` lets trufflehog confirm candidate secrets with their providers; confirmed ones become
+  critical *Live secret confirmed by its provider* findings.
+- `file_role`, `related_rules`, and `suppressed` fields on every finding.
 - A live progress display: a walking bear, a description of the work that changes every few seconds, and the
   real current stage with the elapsed time. It is hidden when the output is not a terminal.
 - `bearscan scan --docker` streams each stage from inside the container (`Running gitleaks`,
@@ -18,6 +43,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- Far fewer false positives before any LLM is involved:
+  - Findings on the same statement (same file and CWE within three lines) from several rules or tools are
+    merged into one, keeping the most severe and listing the others in `related_rules`.
+  - Findings in tests, migrations, fixtures, docs, and examples drop one severity level and show their role.
+    Secrets and vulnerable dependencies keep their severity anywhere.
+  - semgrep audit rules are reported as low, since they ask for a manual look rather than detect a flaw.
+  - Database URLs pointing at `localhost`, `127.0.0.1`, `0.0.0.0`, `[::1]`, or `host.docker.internal` are no
+    longer reported as leaked credentials.
+  - The reviewer sees production code first.
+- testssl.sh header rows are no longer reported, because the built-in web checks cover headers on every URL
+  scan. TLS rows now carry CWE-326 by default.
+- The Kali image now includes trivy, nuclei (with templates), Chromium, and Playwright. It is about 1 GB to
+  download and 3.7 GB on disk.
+- `bearscan setup` also installs the browser for `--url`: Playwright in bearscan's environment, plus Kali's
+  `chromium` package or Playwright's Chromium download. A system Chromium is used automatically when
+  Playwright has no browser of its own; `BEARSCAN_CHROMIUM` picks one explicitly.
 - `bearscan scan --docker` now says the scan runs in a local Kali container and names the image it downloads,
   instead of "Scanning inside ghcr.io/...", which read as if the code were scanned on GitHub.
 
@@ -82,8 +123,8 @@ First public release.
 - Kali Linux support, including install instructions for every external tool.
 - Published on PyPI: `pipx install bearscan`.
 
-[Unreleased]: https://github.com/cristhianzl/bearscan/compare/v0.2.1...HEAD
-[0.2.1]: https://github.com/cristhianzl/bearscan/compare/v0.2.0...v0.2.1
+[Unreleased]: https://github.com/cristhianzl/bearscan/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/cristhianzl/bearscan/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/cristhianzl/bearscan/compare/v0.1.2...v0.2.0
 [0.1.2]: https://github.com/cristhianzl/bearscan/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/cristhianzl/bearscan/compare/v0.1.0...v0.1.1

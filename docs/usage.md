@@ -3,18 +3,27 @@
 ```text
 bearscan scan [--path DIR | --url URL] [OPTIONS]
 bearscan setup [--dry-run] [--yes]
+bearscan ignore [FINGERPRINT...] [--dismissed] [--path DIR] [--reason TEXT] [--yes]
+bearscan report --pdf FILE [--path DIR | --url URL | --run ID]
+bearscan update [--check]
 ```
 
-`bearscan setup` installs the external tools that are missing on your machine; see
-[Installation](installation.md#let-bearscan-install-them). The rest of this page covers `bearscan scan`.
+| Command | What it does |
+|---|---|
+| `scan` | Audits a repository or a URL. Covered in most of this page. |
+| `setup` | Installs the missing external tools and the browser for `--url` crawling; see [Installation](installation.md#let-bearscan-install-them). |
+| `ignore` | Records accepted findings in `.bearscanignore` so later runs suppress them; see [Cutting noise](#cutting-noise). |
+| `report` | Turns a saved run into an executive PDF; see [PDF report](#pdf-report). |
+| `update` | Upgrades bearscan with the tool that installed it; see [Updating](#updating). |
 
-Choose one target:
+Choose one scan target:
 
-- `--path DIR` audits a local repository. Built-in rules always run; gitleaks, trufflehog, semgrep, and
-  osv-scanner run when installed; the LLM reviewer triages the results. Without `--path` or `--url`,
+- `--path DIR` audits a local repository. Built-in rules always run; gitleaks, trufflehog, semgrep, trivy,
+  and osv-scanner run when installed; the LLM reviewer triages the results. Without `--path` or `--url`,
   bearscan audits the current directory, so `bearscan scan` from inside a repository is enough.
-- `--url URL` checks a dev or staging URL **you own or are authorized to test**, using testssl.sh, sslscan,
-  and whatweb when installed.
+- `--url URL` checks a dev or staging environment **you own or are authorized to test**. bearscan maps the
+  site with a headless browser and checks headers, cookies, CORS, and data exposed by its API calls, then
+  runs testssl.sh, sslscan, whatweb, and nuclei when installed.
 
 ## Examples
 
@@ -37,11 +46,18 @@ bearscan scan --path ./my-repo --llm litellm --model ollama/llama3.1 --llm-base-
 # Machine-readable output (the report goes to stderr, JSON to stdout)
 bearscan scan --path ./my-repo --json > run.json
 
-# TLS, certificate, and server checks for a staging environment
+# CI: SARIF for code scanning, and a failing exit code for high or critical findings
+bearscan scan --no-review --sarif bearscan.sarif --fail-on high
+
+# Staging: browser crawl, headers, cookies, CORS, API data exposure, TLS, and exposed files
 bearscan scan --url https://staging.example.com
 
 # Run every tool inside the official Kali image; the review still runs on your machine
 bearscan scan --docker
+
+# Accept what the reviewer dismissed, then build the PDF for the last run
+bearscan ignore --dismissed
+bearscan report --pdf bearscan-report.pdf
 ```
 
 ## Options
@@ -56,9 +72,16 @@ bearscan scan --docker
 | `--llm-base-url URL` | backend default | Endpoint for `ollama` (`http://localhost:11434`) or `litellm` (`http://localhost:4000/v1`). |
 | `--max-review N` | `60` | Most findings sent to the reviewer, from 1 to 500. The rest stay unreviewed. |
 | `--json` | off | Print the run as JSON on stdout instead of the terminal report. |
-| `--docker` | off | Run the tools inside the bearscan Kali image (see [Docker](docker.md)). The LLM review still runs on your machine. |
+| `--sarif FILE` | | Also write the open findings as [SARIF 2.1.0](output-format.md#sarif) for GitHub code scanning and other CI tools. |
+| `--fail-on SEVERITY` | | Exit with code `3` when an open finding is this severe or worse: `critical`, `high`, `medium`, `low`, or `info`. |
+| `--ignore-file FILE` | `<repo>/.bearscanignore` | Ignore file to apply instead of the repository's own. |
+| `--verify-secrets` | off | Let trufflehog check candidate secrets with their providers. This **sends the candidates** to those providers; see the [security model](security-model.md#what-leaves-your-machine). |
+| `--docker` | off | Run the tools inside the bearscan Kali image (see [Docker](docker.md)). The LLM review and the ignore file still apply on your machine. |
 | `--version` | | Print the version and exit. |
 | `--help` | | Show help for a command. |
+
+An *open* finding is one that is not suppressed by `.bearscanignore` and not dismissed by the reviewer as a
+false positive.
 
 ### Environment variables
 
@@ -69,6 +92,7 @@ bearscan scan --docker
 | `BEARSCAN_LLM_BASE_URL` | `--llm-base-url` |
 | `BEARSCAN_LLM_API_KEY` | Bearer key for `litellm`. It has no flag on purpose, so it never lands in shell history. |
 | `BEARSCAN_DOCKER_IMAGE` | Image used by `--docker` instead of `ghcr.io/cristhianzl/bearscan:<version>`. |
+| `BEARSCAN_CHROMIUM` | Chromium or Chrome executable for the `--url` browser crawl, instead of Playwright's own download. |
 
 Command-line options take precedence over environment variables.
 
@@ -82,12 +106,14 @@ The terminal report has four parts:
 
 1. **Summary panel:** the target, how many files were scanned or skipped, review status and cost, which
    external tools ran (with their finding counts), and a count per severity.
-2. **Findings table:** every actionable finding, sorted by severity, with its location and review verdict.
-   Findings the reviewer marked as *false positive* are hidden here but kept in the JSON.
+2. **Findings table:** every open finding, sorted by severity, with its location and review verdict. A tag
+   after the title shows a non-code file role (`test`, `migration`, `fixture`, `docs`, `example`) and how
+   many other rules flagged the same statement (`+2 rules`).
 3. **Detail panels** for up to ten critical and high findings: the masked evidence line, the reviewer's
-   rationale, the fix, and the CWE and OWASP 2025 category.
-4. **Notes:** files skipped by `.gitignore`, tool notes (such as the testssl.sh grade), and one line per
-   external tool that did not run, with the reason or the install command.
+   rationale, the fix, the CWE and OWASP labels, and the other rules that agreed (`also`).
+4. **Notes:** files skipped by `.gitignore`, findings suppressed by `.bearscanignore`, tool notes (such as
+   the testssl.sh grade or the pages the browser mapped), and one line per external tool that did not run,
+   with the reason or the install command.
 
 Review verdicts read as follows:
 
@@ -98,15 +124,83 @@ Review verdicts read as follows:
 | false positive | Test fixture, example, public-by-design value, sanitized input, or dead code. Hidden from the table. |
 | not reviewed | Review was off, skipped, beyond `--max-review`, or the finding is a dependency or URL finding. |
 
+## Cutting noise
+
+bearscan removes most repeated and low-value findings on its own, before anything is reviewed:
+
+- **One finding per statement.** When several rules or tools flag the same statement (same file and
+  CWE, within three lines), the most severe one is kept and the others are listed in `related_rules`.
+  Secrets, dependencies, and URL findings are never merged this way.
+- **File roles.** Findings in tests, migrations, fixtures, docs, and examples drop one severity level and
+  carry their role, so production code comes first. Secrets and vulnerable dependencies keep their
+  severity wherever they are.
+- **semgrep audit rules** (hints for a manual look, not detections) are reported as `low`.
+- **Local database URLs** such as `postgres://user:pass@localhost/db` are not reported as leaked
+  credentials.
+
+What remains, you can accept per repository in `.bearscanignore`, a file you commit next to your code:
+
+```text
+# Fingerprints: the finding ID from the JSON output (16 hex characters)
+3f2a9c0d1b7e4a55  # accepted: demo key, revoked
+# A rule anywhere, or a rule in some paths (glob patterns, matched together on one line)
+rule:py.subprocess-shell
+rule:semgrep.* path:scripts/*
+path:legacy/*
+```
+
+Suppressed findings stay in the JSON with `"suppressed": true`, so the decision stays auditable, but they
+are left out of the table, the review, SARIF, and `--fail-on`. `bearscan ignore` writes the file for you:
+
+```bash
+bearscan ignore 3f2a9c0d1b7e4a55 --reason "demo key, revoked"   # specific findings
+bearscan ignore --dismissed                                    # what the reviewer called false positive in the last run
+```
+
+Malformed lines are reported as notes and skipped.
+
+## CI pipelines
+
+`--sarif FILE` writes the open findings as SARIF 2.1.0 with a `security-severity` per result, so GitHub
+code scanning sorts them by severity. `--fail-on high` makes the step fail (exit code `3`) while any open
+high or critical finding remains. The [GitHub Action](ci.md) wraps both and runs every tool from the Kali
+image.
+
+## PDF report
+
+`bearscan report --pdf FILE` turns a saved run into a document for people who will not read a terminal:
+
+- severity counts, the scan facts (target, tools, review), and the top risks;
+- coverage per OWASP Top 10 2025 category, and per API Security 2023, LLM, and Agentic label;
+- every open finding, and the detail of up to 25 critical and high ones with masked evidence, the
+  reviewer's rationale, and the fix;
+- the related ISO/IEC 27001:2022 Annex A controls and SOC 2 criteria, to help prepare audit evidence (it is
+  not an audit opinion);
+- the methodology: tools, what was suppressed or dismissed, and the scan notes.
+
+By default it uses the latest run of the current directory. Use `--path DIR` or `--url URL` for another
+target, or `--run ID` for a specific run.
+
+## Updating
+
+```bash
+bearscan update --check   # only tell me
+bearscan update           # upgrade
+```
+
+`bearscan update` asks PyPI for the latest release and upgrades with the tool that installed bearscan:
+`uv tool install --force bearscan@latest` (keeping the `browser` extra when it is installed),
+`pipx upgrade bearscan`, or `pip install --upgrade bearscan`. It then checks the installed version and
+tells you if the upgrade did not take.
+
 ## Exit codes
 
 | Code | Meaning |
 |---|---|
-| `0` | The scan finished. Findings do not change the exit code yet. |
-| `1` | Unexpected error, the `--docker` container failed, or `bearscan setup` could not install a tool. |
-| `2` | Invalid usage: both `--path` and `--url`, an invalid `--url`, a missing `--path`, or `litellm` without `--model`. |
-
-A `--fail-on <severity>` option for CI pipelines is on the [roadmap](../README.md#roadmap).
+| `0` | The command finished. Findings do not change the exit code unless you pass `--fail-on`. |
+| `1` | Unexpected error, the `--docker` container failed, `bearscan setup` could not install a tool, or `bearscan update` could not upgrade. |
+| `2` | Invalid usage: both `--path` and `--url`, an invalid `--url`, a missing `--path`, `litellm` without `--model`, or no saved run for `bearscan report`. |
+| `3` | `--fail-on` matched: an open finding at or above that severity remains. |
 
 ## Saved runs
 
@@ -119,7 +213,8 @@ Every run is saved as JSON, whatever the output mode:
 
 The directory is created with mode `0700` and each file with mode `0600`, because a run lists where your
 weaknesses are. File names are the run ID, for example `20261129T191011Z-d9ae0a.json`. The format is
-described in [Output format](output-format.md).
+described in [Output format](output-format.md). `bearscan report` and `bearscan ignore --dismissed` read
+these runs.
 
 ## What gets scanned
 
@@ -131,3 +226,7 @@ similar).
 These files are always skipped by the built-in rules: symbolic links, files over 1 MB, binary files,
 minified bundles (`*.min.js`, `*.map`), and lockfiles. Lockfiles are still checked for vulnerable versions
 by osv-scanner.
+
+For `--url`, the browser stays on the target's origin, follows up to 15 pages, and records the documents
+and API calls they load. Without Playwright installed, bearscan reads the HTML links instead and says so in
+the notes.

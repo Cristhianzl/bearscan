@@ -52,9 +52,36 @@ TLS checks need an `https://` URL.
 The host or port is not reachable from your machine. Check the URL in a browser or with
 `curl -I <url>`.
 
+**`trivy failed: ... failed to download` (or a similar network error)**
+trivy downloads its check bundle on first use. Check your network or proxy settings, or use `--docker`,
+whose image ships the bundle.
+
+**`nuclei failed: ... no templates provided for scan`**
+bearscan downloads the templates once when they are missing, so this means the download failed too. Run
+`nuclei -update-templates` yourself and check your network.
+
 **A scan takes a long time**
-testssl.sh needs one to three minutes per host and semgrep needs longer on large repositories. The live
-status line shows which tool is running.
+testssl.sh needs one to three minutes per host, nuclei and semgrep can take several minutes, and the first
+nuclei run downloads its templates. The live status line shows which tool is running.
+
+## URL checks
+
+**`Playwright is not installed, so pages were read as plain HTML ...`**
+The browser crawl is optional. Run `bearscan setup` to add it, or see
+[Add the browser for `--url`](installation.md#add-the-browser-for---url).
+
+**`Chromium could not start (...)`**
+Playwright is installed but has no browser. Run `python -m playwright install chromium` with bearscan's
+Python, install your distribution's `chromium` package, or point `BEARSCAN_CHROMIUM` at a Chromium or Chrome
+executable.
+
+**`The certificate is not trusted, so the built-in checks read the site without verifying it.`**
+Expected for staging with a self-signed certificate: the checks still run. testssl.sh reports the
+certificate problem itself.
+
+**Pages behind a login are missing**
+The crawl visits what an anonymous visitor can reach. Authenticated crawling is on the
+[roadmap](../README.md#roadmap).
 
 ## Setup and Docker
 
@@ -73,6 +100,20 @@ Inside the container, `localhost` is the container. Use `host.docker.internal`, 
 **`bearscan setup` says it cannot install a tool**
 Your distribution does not package it. The table shows the manual install command, or use `--docker`.
 
+**`The upgrade command finished, but bearscan X is still installed`**
+bearscan was installed from a local folder or a git URL, which `bearscan update` cannot move to a PyPI
+release. Reinstall from PyPI, for example `uv tool install --force bearscan==<latest>`.
+
+## CI and the ignore file
+
+**The CI step fails with exit code 3**
+That is `--fail-on` working: an open finding at or above the threshold remains. Fix it, raise the
+threshold, or accept it in `.bearscanignore`.
+
+**`.bearscanignore line N: '...' is not a fingerprint.`**
+Each line must be a 16-character finding ID, `rule:<glob>`, `path:<glob>`, or a `#` comment. The line is
+skipped; the rest of the file still applies.
+
 ## Output
 
 **Where are my runs?**
@@ -81,6 +122,10 @@ last line of each report prints the exact path.
 
 **The report wraps badly in a narrow terminal**
 Widen the terminal, or use `--json` and process the output with `jq`.
+
+**`No saved run found for ...` or `No saved run for ...`**
+`bearscan report` and `bearscan ignore --dismissed` read the latest saved run of the target. Scan it first,
+pass the same `--path` or `--url` you scanned, or pick a run with `bearscan report --run <ID>`.
 
 Still stuck? [Open an issue](https://github.com/cristhianzl/bearscan/issues/new/choose) with the output of
 `bearscan --version`, your platform, and the command you ran.

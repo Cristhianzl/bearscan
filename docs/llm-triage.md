@@ -93,10 +93,15 @@ Nothing else from the repository is sent: no full files, no file list, and no gi
 
 ## Limits and costs
 
-- Findings go to the reviewer in batches of 20, up to `--max-review` findings (60 by default). The rest
-  are reported as *not reviewed*, with a note.
+- Findings go to the reviewer in batches of 20, up to `--max-review` findings (60 by default), production
+  code first and then by severity, so the limit is spent where it matters. The rest are reported as
+  *not reviewed*, with a note.
 - Dependency findings from osv-scanner and all `--url` findings skip the reviewer, because there is no code
-  for it to judge.
+  for it to judge. Findings suppressed by `.bearscanignore` skip it too.
+- To stop paying for the same verdicts, accept the dismissed findings once with
+  `bearscan ignore --dismissed`; later runs suppress them before the review. As a reference, a run on a
+  real repository reviewed 59 findings with Claude Code for $0.34, and the next run skipped the 44 it had
+  dismissed.
 - If a batch fails, its findings stay unreviewed and the run continues. If the backend is missing or not
   running, the review is skipped with a warning and the scan results are kept.
 - As a reference, triaging five findings with Claude Code took about 12 seconds and cost about $0.04.

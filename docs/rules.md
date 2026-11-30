@@ -100,6 +100,36 @@ The catalogs are TOML files in
   it bypasses Row Level Security. An `anon` key is public by design and is not reported.
 - **Stable IDs.** A finding ID is a hash of the rule, file, and normalized line (or of the file and value
   for secrets), so it stays the same when code above it moves and can be tracked across runs.
+- **Local database URLs.** `secrets.database-url-credentials` ignores URLs whose host is `localhost`,
+  `127.0.0.1`, `0.0.0.0`, `[::1]`, or `host.docker.internal`: they are development defaults, not leaks.
+
+## File roles and merged findings
+
+After every rule and tool has run, bearscan refines the findings before anything is reviewed.
+
+**File roles.** Each finding gets a role from its path, checked in this order:
+
+| Role | Paths (examples) |
+|---|---|
+| `fixture` | `fixtures/`, `__fixtures__/`, `testdata/`, `__mocks__/`, `mocks/` |
+| `test` | `tests/`, `__tests__/`, `spec/`, `e2e/`, `cypress/`, `playwright/`, `test_*.py`, `*_test.go`, `*.test.ts`, `*.spec.js`, `conftest.py` |
+| `migration` | `migrations/`, `alembic/`, `migrate/` |
+| `example` | `examples/`, `samples/`, `demos/`, `*.example`, `*.sample`, `*.template` |
+| `docs` | `docs/`, `doc/`, `*.md`, `*.mdx`, `*.rst`, `*.adoc`, `*.txt` |
+| `code` | everything else |
+
+A finding outside `code` drops one severity level (critical to high, high to medium, and so on), so the
+report and the reviewer start with production code. Secrets and vulnerable dependencies keep their
+severity in any file, because a leaked key in a test is still a leaked key.
+
+**One finding per statement.** Findings in the same file with the same CWE within three lines, from
+different rules or tools, are merged. The kept finding is the most severe one; on a tie, a built-in rule
+wins over a tool, then the finding with more OWASP labels. The others are listed in `related_rules`. Two
+built-in findings on different lines are never merged, and secrets, dependencies, URL findings, and
+findings without a CWE are left alone.
+
+**Ignore file.** Finally, `.bearscanignore` marks accepted findings as suppressed; see
+[Cutting noise](usage.md#cutting-noise).
 
 ## Standards coverage
 

@@ -24,9 +24,13 @@ data to an LLM. This page states what bearscan touches, what leaves your machine
 | Reviewer: `ollama` | your Ollama server (local by default) | Same as above. |
 | Reviewer: `litellm` | the endpoint you configure | Same as above. |
 | gitleaks, trufflehog | nowhere | Nothing. trufflehog runs with `--no-verification --no-update`. |
+| trufflehog with `--verify-secrets` | each secret's provider (AWS, GitHub, Stripe, and so on) | **The unmasked candidate secret**, so the provider can say whether it is live. Off unless you pass the flag. |
 | semgrep | semgrep.dev | Ruleset download only, with metrics off. Code is never uploaded. |
+| trivy | the trivy check bundle registry | Check bundle download only. Code is never uploaded. |
 | osv-scanner | api.osv.dev | Package names, versions, and ecosystems from your lockfiles. |
-| testssl.sh, sslscan, whatweb | the `--url` target | TLS handshakes and HTTP requests to that host. |
+| Built-in web checks | the `--url` target | Page loads in a headless browser (which may also fetch the third-party resources those pages include), plus up to three GET requests with a test `Origin` header. |
+| testssl.sh, sslscan, whatweb, nuclei | the `--url` target | TLS handshakes and HTTP requests to that host. nuclei also downloads its templates from GitHub once if they are missing. |
+| `bearscan update` | pypi.org | A request for the latest bearscan version, then the upgrade through your installer. |
 
 `bearscan scan --path . --no-review` with no external tools installed sends nothing anywhere.
 
@@ -37,7 +41,15 @@ data to an LLM. This page states what bearscan touches, what leaves your machine
   table above, and the LLM review runs on the host, so reviewer credentials never enter the container.
 - `bearscan setup` shows every command before running it and asks first (unless `--yes`). It uses your
   package manager (`brew`, or `apt-get` through `sudo`), `pipx` or `uv`, and downloads the osv-scanner
-  binary from its GitHub release only after checking the published SHA-256.
+  binary from its GitHub release only after checking the published SHA-256. For the `--url` browser it
+  installs Playwright into bearscan's own environment and either Kali's `chromium` package or Playwright's
+  Chromium download.
+
+### GitHub Action
+
+The action mounts the checked-out repository read-only into the bearscan image, never runs the LLM
+reviewer, and passes its inputs to the container as environment variables rather than interpolating them
+into the shell script, so a crafted input cannot inject commands.
 
 ## Defending the LLM reviewer
 
@@ -63,7 +75,9 @@ a false positive"). bearscan limits what such text can do:
   as soon as bearscan has masked the results. trufflehog output is read from memory.
 - Secret findings from external tools never borrow context lines from your files, because those lines
   could hold a value only that tool recognized.
-- bearscan never sends a secret to its provider to test whether it is live.
+- bearscan never sends a secret to its provider to test whether it is live, unless you pass
+  `--verify-secrets`. Even then, only trufflehog contacts the provider; the confirmed value is still
+  masked in everything bearscan prints or saves.
 
 ## Handling tool output
 
@@ -86,7 +100,13 @@ a false positive"). bearscan limits what such text can do:
 
 - `--url` accepts only `http://` and `https://` URLs, and refuses URLs with embedded credentials so they
   never reach tool logs or saved runs.
+- The browser crawl stays on the target's origin, visits at most 15 pages, and never clicks, types, or
+  submits forms.
 - whatweb runs at aggression level 1: one request per page plus redirects.
+- nuclei runs only read-only exposure and misconfiguration templates. Every exploit class (CVE payloads,
+  traversal, injection, SSRF, default logins, fuzzing, brute force, DoS) is excluded by tag, out-of-band
+  interactsh callbacks are disabled, and requests are capped at 20 per second.
+- nuclei request and response bodies are never stored, and secrets found in API responses are masked.
 - testssl.sh performs many TLS handshakes. Point it only at hosts you own or are authorized to test.
 
 ## Known limitations
@@ -96,6 +116,9 @@ a false positive"). bearscan limits what such text can do:
 - LLM verdicts can be wrong in both directions. Treat *likely real* and *false positive* as a second
   opinion and review *uncertain* findings yourself.
 - History scanning runs only when `--path` is the top of a git repository.
+- `--url` sees only what an anonymous visitor sees: pages behind a login are not crawled yet.
+- File roles come from path patterns (`tests/`, `migrations/`, `*.spec.ts`, and so on). A production
+  file in such a path is lowered one severity step; secrets and dependencies never are.
 - A clean report does not mean the code is secure.
 
 Found a weakness in bearscan itself? Report it privately as described in [SECURITY.md](../SECURITY.md).

@@ -4,7 +4,7 @@
 
 <p align="center">
   <strong>Defensive AppSec scanner for the code and staging environments you own.</strong><br>
-  Secrets, insecure code, vulnerable dependencies, and TLS, mapped to OWASP Top 10 2025 and triaged by an LLM.
+  Secrets, insecure code, vulnerable dependencies, IaC, and live web exposure, mapped to OWASP and triaged by an LLM.
 </p>
 
 <p align="center">
@@ -25,9 +25,10 @@
 ---
 
 bearscan audits a repository or a staging URL with one command. It runs its own rules, drives the
-open-source security tools already installed on your machine, merges everything into one report with CWE
-and OWASP Top 10 2025 labels, and asks an LLM to separate real problems from noise. The reviewer runs on
-your existing **Claude Code** or **Codex** login, or fully locally with **Ollama**.
+open-source security tools already installed on your machine (or all of them from a Kali container), merges
+everything into one report with CWE and OWASP labels, and asks an LLM to separate real problems from noise.
+The reviewer runs on your existing **Claude Code** or **Codex** login, or fully locally with **Ollama**.
+Results go to your terminal, JSON, SARIF for GitHub code scanning, or an executive PDF.
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/cristhianzl/bearscan/main/docs/assets/demo-scan-path.svg" alt="bearscan terminal report: summary panel, findings table with LLM verdicts, and detail panels for a leaked AWS key and a Stripe key in git history" width="900">
@@ -48,13 +49,23 @@ your existing **Claude Code** or **Codex** login, or fully locally with **Ollama
 - **AI apps and agents.** Catches model output executed as code or rendered as HTML, agents with shell
   tools, `trust_remote_code=True`, pickled models and vector stores, LLM keys shipped to browsers, and user
   input in system prompts.
-- **Vulnerable dependencies.** osv-scanner checks your lockfiles and names the version that fixes each
-  advisory.
-- **Staging checks.** `--url` runs testssl.sh (or sslscan) and whatweb for protocols, ciphers,
-  certificates, HSTS, and version disclosure.
+- **Vulnerable dependencies and IaC.** osv-scanner checks your lockfiles and names the version that fixes
+  each advisory; trivy checks Dockerfiles, Kubernetes manifests, Helm charts, Terraform, and
+  CloudFormation.
+- **Staging checks with a real browser.** `--url` maps the site with headless Chromium, records the API
+  calls each page makes, and checks security headers, cookie flags, CORS, and secrets or sensitive fields
+  (`password_hash`, tokens) in API responses. testssl.sh, whatweb, and nuclei's read-only exposure
+  templates add TLS, version disclosure, and exposed files such as `.env` and `.git/config`.
+- **Less noise before any LLM.** The same statement flagged by several rules or tools is one finding;
+  tests, migrations, fixtures, docs, and examples drop a severity level; and a committed
+  [`.bearscanignore`](https://github.com/cristhianzl/bearscan/blob/main/docs/usage.md#cutting-noise) keeps
+  accepted findings quiet, with `bearscan ignore --dismissed` to accept what the reviewer dismissed.
 - **Triage, not noise.** An [LLM reviewer](https://github.com/cristhianzl/bearscan/blob/main/docs/llm-triage.md) labels each finding *likely real*,
   *false positive*, or *uncertain*, with a confidence, a rationale, and a fix. It can never change a
   severity or hide a finding from the JSON.
+- **Built for CI and audits.** `--sarif` for code scanning, `--fail-on high` for failing builds, a
+  [GitHub Action](https://github.com/cristhianzl/bearscan/blob/main/docs/ci.md), and `bearscan report --pdf`
+  with OWASP coverage and the related ISO 27001 and SOC 2 controls.
 - **Everything in one command.** Every supported tool found on `PATH` is used automatically,
   `bearscan setup` installs the missing ones (Homebrew on macOS, apt on [Kali Linux](https://github.com/cristhianzl/bearscan/blob/main/docs/kali-linux.md)),
   and `bearscan scan --docker` runs all of them inside the official [Kali image](https://github.com/cristhianzl/bearscan/blob/main/docs/docker.md) with
@@ -95,10 +106,12 @@ pipx install bearscan
 uv tool install bearscan
 ```
 
-Then add the external tools with one command, on macOS (Homebrew) or Kali, Debian, and Ubuntu (apt):
+Then add the external tools and the browser for `--url` with one command, on macOS (Homebrew) or Kali,
+Debian, and Ubuntu (apt), and stay current with `bearscan update`:
 
 ```bash
 bearscan setup
+bearscan update
 ```
 
 Prefer containers? `bearscan scan --docker` uses `ghcr.io/cristhianzl/bearscan`, a Kali image with every
@@ -114,9 +127,13 @@ bearscan scan --llm codex                          # triage with Codex
 bearscan scan --llm ollama                         # triage with a local model
 bearscan scan --no-review                          # deterministic checks only
 bearscan scan --json > run.json                    # machine-readable output
-bearscan scan --url https://staging.example.com    # TLS, certificate, and server checks
+bearscan scan --sarif out.sarif --fail-on high     # CI: SARIF, and exit code 3 on high or critical
+bearscan scan --url https://staging.example.com    # browser crawl, headers, CORS, API exposure, TLS
 bearscan scan --docker                             # every tool, inside the Kali image
+bearscan ignore --dismissed                        # accept what the reviewer dismissed
+bearscan report --pdf report.pdf                   # executive PDF of the last run
 bearscan setup                                     # install the missing tools
+bearscan update                                    # upgrade bearscan
 ```
 
 | Option | Description |
@@ -127,6 +144,9 @@ bearscan setup                                     # install the missing tools
 | `--model`, `--llm-base-url` | Model and endpoint for the reviewer. |
 | `--max-review N` | Most findings sent to the reviewer (default: 60). |
 | `--json` | Print the run as JSON instead of the report. |
+| `--sarif FILE` | Also write SARIF 2.1.0 for code scanning. |
+| `--fail-on SEVERITY` | Exit with code 3 when an open finding is this severe or worse. |
+| `--verify-secrets` | Let trufflehog confirm candidate secrets with their providers (sends them). |
 | `--docker` | Run the tools inside the Kali image; the review still runs on your machine. |
 
 Every option, environment variable, and exit code is in the [usage guide](https://github.com/cristhianzl/bearscan/blob/main/docs/usage.md).
@@ -137,9 +157,11 @@ Every option, environment variable, and exit code is in the [usage guide](https:
    anything in `.gitignore`.
 2. **Detect** with the built-in rules and every installed tool, then normalize each result to one severity
    scale with CWE and OWASP Top 10 2025 labels.
-3. **Merge** duplicates: one finding per secret, and no semgrep repeats of built-in findings.
-4. **Review** the findings that have code context with the LLM backend you chose.
-5. **Report** in the terminal or as JSON, and save the run privately.
+3. **Refine:** one finding per secret and per statement, a severity step down outside production code,
+   and the `.bearscanignore` suppressions.
+4. **Review** the open findings that have code context, production code first, with the LLM backend you
+   chose.
+5. **Report** in the terminal, JSON, SARIF, or PDF, and save the run privately.
 
 Deterministic checks decide what a finding is and how severe it is; the reviewer only adds a verdict and a
 fix. See the [architecture](https://github.com/cristhianzl/bearscan/blob/main/docs/architecture.md) for the details.
@@ -151,10 +173,13 @@ fix. See the [architecture](https://github.com/cristhianzl/bearscan/blob/main/do
 | [gitleaks](https://github.com/gitleaks/gitleaks) | `--path` | Secrets anywhere in git history |
 | [trufflehog](https://github.com/trufflesecurity/trufflehog) | `--path` | Hundreds of extra secret detectors over git history |
 | [semgrep](https://github.com/semgrep/semgrep) | `--path` | AST-based analysis with the `p/default` and `p/owasp-top-ten` rulesets |
+| [trivy](https://github.com/aquasecurity/trivy) | `--path` | Misconfigurations in Dockerfiles, Kubernetes, Helm, Terraform, and CloudFormation |
 | [osv-scanner](https://github.com/google/osv-scanner) | `--path` | Known CVEs in lockfiles and manifests |
-| [testssl.sh](https://github.com/testssl/testssl.sh) | `--url` | Protocols, ciphers, certificates, TLS vulnerabilities, HSTS |
+| [Playwright](https://github.com/microsoft/playwright-python) | `--url` | Browser crawl that maps pages and API calls for the built-in web checks |
+| [testssl.sh](https://github.com/testssl/testssl.sh) | `--url` | Protocols, ciphers, certificates, TLS vulnerabilities |
 | [sslscan](https://github.com/rbsec/sslscan) | `--url` | Fast TLS fallback when testssl.sh is unavailable |
 | [whatweb](https://github.com/urbanadventurer/WhatWeb) | `--url` | Server and framework version disclosure |
+| [nuclei](https://github.com/projectdiscovery/nuclei) | `--url` | Exposed files and misconfigurations, read-only templates only |
 
 ### LLM reviewers
 
@@ -171,25 +196,27 @@ text fenced as untrusted data. Details in [LLM triage](https://github.com/cristh
 ## Privacy and security
 
 - The built-in scan sends nothing anywhere; `--no-review` with no tools installed is fully offline.
-- trufflehog never verifies secrets with their providers; semgrep runs with metrics off and never uploads
-  code; osv-scanner sends only package names and versions.
+- trufflehog verifies secrets with their providers only when you pass `--verify-secrets`; semgrep runs
+  with metrics off and never uploads code; osv-scanner sends only package names and versions.
+- `--url` sends ordinary requests to the target: page loads, a few GET requests with a test `Origin`
+  header to check CORS, and nuclei's read-only templates, with no fuzzing, brute force, exploit payloads,
+  or out-of-band callbacks.
 - Saved runs are written with `0600` permissions, because they map your weaknesses.
 
 The full picture is in the [security model](https://github.com/cristhianzl/bearscan/blob/main/docs/security-model.md).
 
 ## Documentation
 
-[Installation](https://github.com/cristhianzl/bearscan/blob/main/docs/installation.md) · [Kali Linux](https://github.com/cristhianzl/bearscan/blob/main/docs/kali-linux.md) · [Docker](https://github.com/cristhianzl/bearscan/blob/main/docs/docker.md) · [Usage](https://github.com/cristhianzl/bearscan/blob/main/docs/usage.md) ·
+[Installation](https://github.com/cristhianzl/bearscan/blob/main/docs/installation.md) · [Kali Linux](https://github.com/cristhianzl/bearscan/blob/main/docs/kali-linux.md) · [Docker](https://github.com/cristhianzl/bearscan/blob/main/docs/docker.md) · [Usage](https://github.com/cristhianzl/bearscan/blob/main/docs/usage.md) · [CI](https://github.com/cristhianzl/bearscan/blob/main/docs/ci.md) ·
 [LLM triage](https://github.com/cristhianzl/bearscan/blob/main/docs/llm-triage.md) · [External tools](https://github.com/cristhianzl/bearscan/blob/main/docs/external-tools.md) · [Rules](https://github.com/cristhianzl/bearscan/blob/main/docs/rules.md) ·
 [Output format](https://github.com/cristhianzl/bearscan/blob/main/docs/output-format.md) · [Security model](https://github.com/cristhianzl/bearscan/blob/main/docs/security-model.md) ·
 [Architecture](https://github.com/cristhianzl/bearscan/blob/main/docs/architecture.md) · [Troubleshooting](https://github.com/cristhianzl/bearscan/blob/main/docs/troubleshooting.md)
 
 ## Roadmap
 
-- Built-in `--url` checks with Playwright: CSP, CORS, cookie flags, and data exposure in API responses
-- `--fail-on <severity>` exit codes and SARIF output for CI pipelines
-- `bearscan report --pdf` for an executive summary and `bearscan report --web` for a local dashboard
-- A pre-commit hook and a GitHub Action
+- Authenticated `--url` crawling (login once, then scan behind it)
+- `bearscan report --web` for a local dashboard
+- A pre-commit hook
 
 Ideas and votes are welcome in [issues](https://github.com/cristhianzl/bearscan/issues).
 
@@ -209,10 +236,11 @@ bearscan is a defensive tool. Scan only code and systems you own or are explicit
 
 ## Acknowledgements
 
-bearscan stands on the shoulders of the tools it drives: gitleaks, trufflehog, semgrep, osv-scanner,
-testssl.sh, sslscan, and whatweb. Its terminal output is built with [Rich](https://github.com/Textualize/rich)
-and [Typer](https://github.com/fastapi/typer), and its reviewer design borrows ideas from open-source AI
-security agents such as Strix, Shannon, and PentAGI.
+bearscan stands on the shoulders of the tools it drives: gitleaks, trufflehog, semgrep, trivy, osv-scanner,
+Playwright, testssl.sh, sslscan, whatweb, and nuclei. Its terminal output is built with
+[Rich](https://github.com/Textualize/rich) and [Typer](https://github.com/fastapi/typer), its PDF with
+[ReportLab](https://www.reportlab.com/), and its reviewer design borrows ideas from open-source AI security
+agents such as Strix, Shannon, and PentAGI.
 
 ## License
 

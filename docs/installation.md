@@ -7,6 +7,7 @@ run and uses it.
 - [Install bearscan](#install-bearscan)
 - [Add an LLM reviewer](#add-an-llm-reviewer)
 - [Add external tools](#add-external-tools)
+- [Add the browser for `--url`](#add-the-browser-for---url)
 - [Upgrade and uninstall](#upgrade-and-uninstall)
 
 ## Install bearscan
@@ -24,7 +25,7 @@ Every [GitHub release](https://github.com/cristhianzl/bearscan/releases/latest) 
 the source archive, and a `SHA256SUMS` file, and you can install straight from a tag:
 
 ```bash
-pipx install git+https://github.com/cristhianzl/bearscan.git@v0.2.1
+pipx install git+https://github.com/cristhianzl/bearscan.git@v0.3.0
 ```
 
 Check the install:
@@ -80,7 +81,8 @@ bearscan setup --yes        # install without asking
 | Kali, Debian, or Ubuntu | `sudo apt-get install` for packaged tools, `pipx install semgrep` (or `uv tool install`), and the osv-scanner release binary in `~/.local/bin`, verified against its published SHA-256 |
 | Anything else | prints the manual install command for each tool |
 
-Tools your distribution does not package are listed with their manual install command.
+Tools your distribution does not package are listed with their manual install command. The same plan also
+adds the browser for `--url` when it is missing; see the next section.
 
 ### Use the Kali image instead
 
@@ -92,7 +94,7 @@ else needs to be installed. See [Docker](docker.md).
 #### Kali Linux
 
 ```bash
-sudo apt install -y gitleaks trufflehog testssl.sh sslscan whatweb
+sudo apt install -y gitleaks trufflehog trivy testssl.sh sslscan whatweb nuclei
 pipx install semgrep
 ```
 
@@ -109,28 +111,50 @@ chmod +x ~/.local/bin/osv-scanner
 #### macOS
 
 ```bash
-brew install gitleaks trufflehog semgrep osv-scanner testssl sslscan whatweb
+brew install gitleaks trufflehog semgrep trivy osv-scanner testssl sslscan whatweb nuclei
 ```
 
 #### Other Linux distributions
 
 Use your package manager where the tool is packaged, `pipx install semgrep` for semgrep, and the release
-binaries from each project for gitleaks, trufflehog, and osv-scanner.
+binaries from each project for gitleaks, trufflehog, trivy, osv-scanner, and nuclei.
 
 | Tool | Minimum version | Project |
 |---|---|---|
 | gitleaks | 8.19 (`gitleaks git` subcommand) | <https://github.com/gitleaks/gitleaks> |
 | trufflehog | 3.x | <https://github.com/trufflesecurity/trufflehog> |
 | semgrep | 1.x | <https://github.com/semgrep/semgrep> |
+| trivy | 0.37 (`--scanners misconfig`) | <https://github.com/aquasecurity/trivy> |
 | osv-scanner | 2.x (`osv-scanner scan source`) | <https://github.com/google/osv-scanner> |
 | testssl.sh | 3.2 | <https://github.com/testssl/testssl.sh> |
 | sslscan | 2.x | <https://github.com/rbsec/sslscan> |
 | whatweb | 0.5 | <https://github.com/urbanadventurer/WhatWeb> |
+| nuclei | 3.x | <https://github.com/projectdiscovery/nuclei> |
+
+nuclei needs its template library. If it is missing, bearscan downloads it on the first `--url` scan and
+says so in the notes.
+
+## Add the browser for `--url`
+
+`--url` maps the site with a headless Chromium driven by [Playwright](https://playwright.dev/python/), so it
+sees the API calls a single-page app makes. Without it, bearscan falls back to reading HTML links and finds
+fewer endpoints. `bearscan setup` installs it for you; by hand:
+
+```bash
+uv tool install "bearscan[browser]"               # or: pipx install "bearscan[browser]"
+                                                  # (existing pipx install: pipx inject bearscan playwright)
+python -m playwright install chromium             # with the Python of bearscan's environment
+```
+
+On Kali, `sudo apt install chromium` works instead of Playwright's download: bearscan uses a system
+`chromium` or Chrome when Playwright has no browser of its own. To pick a specific executable, set
+`BEARSCAN_CHROMIUM=/path/to/chromium`.
 
 ## Upgrade and uninstall
 
 ```bash
-pipx upgrade bearscan       # or: uv tool upgrade bearscan
+bearscan update             # upgrades with the tool that installed bearscan (uv, pipx, or pip)
+bearscan update --check     # only reports whether a newer release exists
 pipx uninstall bearscan     # or: uv tool uninstall bearscan
 ```
 

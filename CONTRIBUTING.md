@@ -40,26 +40,33 @@ docker build -t bearscan:local .
 tests/e2e/kali_smoke.sh bearscan:local
 ```
 
+To try the built-in web checks locally, `uv sync --extra browser` installs Playwright, and
+`tests/e2e/fixture_site.py 8088` serves a deliberately insecure site to scan with
+`uv run bearscan scan --url http://localhost:8088/ --no-review`.
+
 ## Project layout
 
 ```text
 src/bearscan/
-├── cli/          Typer commands and the live progress display
-├── agents/       orchestrator (runs the pipeline) and the LLM reviewer
-├── checks/       built-in rule engine and the TOML rule catalogs in checks/catalog/
+├── cli/          Typer commands (scan, setup, ignore, report, update) and the live progress display
+├── agents/       orchestrator (runs the pipeline), the Kali container runner, and the LLM reviewer
+├── checks/       built-in rule engine, the refine stage, and the TOML rule catalogs in checks/catalog/
 ├── adapters/     one module per external tool, plus detection and normalization
-├── llm/          Claude Code, Ollama, and OpenAI-compatible providers
-├── report/       Rich terminal report
-└── core/         models, fingerprints, redaction, run storage
-tests/            pytest suite; support.py holds shared fixtures and fakes
+├── web/          built-in --url checks: browser crawl, headers, cookies, CORS, API exposure
+├── installer/    bearscan setup and bearscan update
+├── llm/          Claude Code, Codex, Ollama, and OpenAI-compatible providers
+├── report/       terminal report, SARIF, PDF, and the compliance mapping
+└── core/         models, file roles, ignore file, fingerprints, redaction, run storage
+tests/            pytest suite; support.py holds shared fixtures and fakes; e2e/ holds the Kali smoke test
 docs/             user documentation
+action.yml        the GitHub Action (runs scripts/action-scan.sh)
 ```
 
 See [docs/architecture.md](docs/architecture.md) for how a scan flows through these modules.
 
 ## Adding or changing a built-in rule
 
-Rules live in `src/bearscan/checks/catalog/secrets.toml`, `javascript.toml`, and `python.toml`.
+Rules live in `src/bearscan/checks/catalog/secrets.toml`, `javascript.toml`, `python.toml`, and `llm.toml`.
 Each rule is a TOML table:
 
 ```toml
@@ -95,11 +102,11 @@ contains a string that looks like a real credential. Then add the rule to the ta
    result to a `Finding` with a severity, CWE, and OWASP 2025 category. Mask secrets before they reach
    a `Finding`.
 3. Raise `ToolError` when the tool fails and `ToolSkippedError` when it does not apply to the target.
-4. Register it in `adapters/registry.py`.
+4. Register it in `adapters/registry.py`, and add an install recipe in `installer/recipes.py`.
 5. Test the parser with real output captured from the tool (trimmed, with fake secrets), plus the
    success, failure, and skip paths.
 6. Document it in [docs/external-tools.md](docs/external-tools.md), including what it sends over the
-   network.
+   network, add it to the `Dockerfile`, and extend `tests/e2e/kali_smoke.sh` to expect it.
 
 ## Code style
 
