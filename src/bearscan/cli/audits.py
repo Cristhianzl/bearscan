@@ -11,7 +11,7 @@ from bearscan.adapters.web import validate_target_url
 from bearscan.agents.container import ContainerError, default_image, scan_in_container
 from bearscan.agents.orchestrator import (
     AuditOptions,
-    review_findings,
+    finish_code_run,
     run_code_audit,
     run_url_audit,
     suppress_findings,
@@ -34,30 +34,24 @@ class ScanRequest:
     use_docker: bool = False
     ignore_file: Path | None = None
     verify_secrets: bool = False
+    deep_budget: int = 0
 
 
 def audit_path(console: Console, root: Path, request: ScanRequest) -> ScanRun:
     provider = _provider(console, request.provider)
     observer = make_observer(console)
     try:
+        toolbox = Toolbox(verify_secrets=request.verify_secrets)
+        options = AuditOptions(
+            root, provider, request.max_review, toolbox, request.ignore_file, request.deep_budget
+        )
         if not request.use_docker:
-            toolbox = Toolbox(verify_secrets=request.verify_secrets)
-            options = AuditOptions(root, provider, request.max_review, toolbox, request.ignore_file)
             return run_code_audit(options, observer)
         run = _container_run(console, observer, request, root=root)
-        findings, ignore_notes = suppress_findings(run.findings, request.ignore_file or root / IGNORE_FILE)
-        review = review_findings(findings, provider, request.max_review, observer)
+        # Why: the container returns tool findings only; deep analysis, ignore file, and review run here.
+        return finish_code_run(run, options, observer)
     finally:
         observer.close()
-    return run.model_copy(
-        update={
-            "findings": review.findings,
-            "reviewer": review.reviewer,
-            "reviewed": review.reviewed,
-            "review_cost_usd": review.cost_usd,
-            "notes": run.notes + ignore_notes + review.notes,
-        }
-    )
 
 
 def audit_url(console: Console, url: str, request: ScanRequest) -> ScanRun:

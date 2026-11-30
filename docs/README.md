@@ -7,6 +7,7 @@
 | [Docker](docker.md) | `bearscan scan --docker` and the official Kali image with every tool installed. |
 | [Usage](usage.md) | Commands, options, environment variables, the report, cutting noise, the PDF report, updating, exit codes, and saved runs. |
 | [CI and the GitHub Action](ci.md) | The GitHub Action, SARIF for code scanning, `--fail-on`, and other CI systems. |
+| [Deep analysis](deep-analysis.md) | How the reviewer maps routes and guards and reads the riskiest code, and how every finding is grounded in a real line. |
 | [LLM triage](llm-triage.md) | Claude Code, Codex, Ollama, and LiteLLM backends, verdicts, and what reaches the model. |
 | [External tools](external-tools.md) | The built-in web checks, and what gitleaks, trufflehog, semgrep, trivy, osv-scanner, testssl.sh, sslscan, whatweb, and nuclei add, and how. |
 | [Built-in rules](rules.md) | The 47 rules, file roles and merged findings, their severities, and their CWE, OWASP Top 10 2025, API Security 2023, LLM 2025 and 2026, and Agentic 2026 mappings. |

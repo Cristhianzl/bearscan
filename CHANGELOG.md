@@ -7,6 +7,33 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-11-30
+
+### Added
+
+- Deep analysis, on by default for path scans with a reviewer (including `--docker`). bearscan maps every
+  route from the code (FastAPI, Starlette, Flask, Express, Koa, Fastify, Hono, Next.js route handlers and
+  `pages/api`, Supabase Edge Functions) with its full URL across router prefixes and `include_router`
+  chains, the guards that protect it (shared dependency lists and factories such as
+  `Depends(require_level("admin"))` included), and the functions it calls across files. The reviewer
+  triages the route table, then reads the riskiest routes with that code and the authentication modules,
+  looking for missing ownership checks (IDOR), missing authentication or role checks, injection, SSRF, data
+  exposure, mass assignment, business-logic flaws, file handling, cryptography, and configuration issues.
+- Every deep finding quotes the exact line it is about; bearscan checks the quote against the file and
+  discards anything that does not match. Findings carry counterevidence, a confidence, the smallest fix,
+  and an automated test that proves the problem, and skip the triage reviewer. OWASP labels come from the
+  category, critical needs 80% confidence, and answers below 40% are dropped.
+- `--deep/--no-deep` and `--deep-budget N` (default 20 triage calls plus review units).
+- The reviewer may ask once per unit for up to five more files; bearscan sends only source code that is
+  part of the scan, never `.env` files, keys, credentials, or configuration.
+
+### Fixed
+
+- trivy timed out on repositories with large `node_modules` folders (it does not read `.gitignore`), most
+  often inside the Kali container. It now skips the dependency and build folders bearscan ignores and gets
+  its own 14-minute limit; on a real repository with 1.6 GB of `node_modules` it went from failing to
+  finishing in seconds.
+
 ## [0.3.1] - 2026-11-30
 
 ### Fixed
@@ -142,7 +169,8 @@ First public release.
 - Kali Linux support, including install instructions for every external tool.
 - Published on PyPI: `pipx install bearscan`.
 
-[Unreleased]: https://github.com/cristhianzl/bearscan/compare/v0.3.1...HEAD
+[Unreleased]: https://github.com/cristhianzl/bearscan/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/cristhianzl/bearscan/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/cristhianzl/bearscan/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/cristhianzl/bearscan/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/cristhianzl/bearscan/compare/v0.1.2...v0.2.0

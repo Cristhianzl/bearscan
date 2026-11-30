@@ -38,6 +38,9 @@ bearscan scan --path ./my-repo
 # Deterministic checks only: no LLM involved
 bearscan scan --path ./my-repo --no-review
 
+# Deep analysis over more routes of a large application (default budget: 20)
+bearscan scan --deep-budget 60
+
 # Triage with Codex, a local Ollama model, or a LiteLLM proxy
 bearscan scan --path ./my-repo --llm codex
 bearscan scan --path ./my-repo --llm ollama --model qwen2.5-coder:14b
@@ -71,6 +74,8 @@ bearscan report --pdf bearscan-report.pdf
 | `--model NAME` | backend default | Model passed to the backend. Required for `litellm`. |
 | `--llm-base-url URL` | backend default | Endpoint for `ollama` (`http://localhost:11434`) or `litellm` (`http://localhost:4000/v1`). |
 | `--max-review N` | `60` | Most findings sent to the reviewer, from 1 to 500. The rest stay unreviewed. |
+| `--deep / --no-deep` | `--deep` | [Deep analysis](deep-analysis.md): map every route and its guards, then have the reviewer read the riskiest routes with the code they call. Needs `--review`; path scans only. |
+| `--deep-budget N` | `20` | Most triage calls plus review units for deep analysis, from 1 to 500. A unit may add one follow-up call. |
 | `--json` | off | Print the run as JSON on stdout instead of the terminal report. |
 | `--sarif FILE` | | Also write the open findings as [SARIF 2.1.0](output-format.md#sarif) for GitHub code scanning and other CI tools. |
 | `--fail-on SEVERITY` | | Exit with code `3` when an open finding is this severe or worse: `critical`, `high`, `medium`, `low`, or `info`. |

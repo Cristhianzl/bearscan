@@ -14,12 +14,15 @@ class EvidenceReader:
         self._cache: dict[str, SourceFile | None] = {}
 
     def __call__(self, relative_path: str, line: int) -> Evidence | None:
-        if relative_path not in self._cache:
-            self._cache[relative_path] = self._load(relative_path)
-        source = self._cache[relative_path]
+        source = self.source(relative_path)
         if source is None or not 1 <= line <= len(source.lines):
             return None
         return build_evidence(source, line - 1, redact_context=False)
+
+    def source(self, relative_path: str) -> SourceFile | None:
+        if relative_path not in self._cache:
+            self._cache[relative_path] = self._load(relative_path)
+        return self._cache[relative_path]
 
     def _load(self, relative_path: str) -> SourceFile | None:
         path = self._root / relative_path

@@ -10,6 +10,8 @@ from bearscan.adapters.execution import Toolbox, run_adapters
 from bearscan.adapters.osv import DEPENDENCY_CATEGORY
 from bearscan.adapters.registry import CODE_ADAPTERS, URL_ADAPTERS
 from bearscan.agents.reviewer import DEFAULT_MAX_FINDINGS, ReviewerAgent, ReviewOutcome
+from bearscan.analysis.deep import DeepOutcome, run_deep_analysis
+from bearscan.analysis.findings import RULE_PREFIX as DEEP_RULE_PREFIX
 from bearscan.checks.engine import merge_findings, scan_path
 from bearscan.checks.refine import refine_findings
 from bearscan.checks.rules import load_rules
@@ -43,6 +45,7 @@ class AuditOptions:
     max_review: int = DEFAULT_MAX_FINDINGS
     toolbox: Toolbox = field(default_factory=Toolbox)
     ignore_file: Path | None = None
+    deep_budget: int = 0
 
 
 def run_code_audit(options: AuditOptions, observer: AuditObserver) -> ScanRun:
@@ -53,10 +56,7 @@ def run_code_audit(options: AuditOptions, observer: AuditObserver) -> ScanRun:
     tools = run_adapters(
         CODE_ADAPTERS, str(options.root), options.toolbox, observer, EvidenceReader(options.root, rules)
     )
-    refined = merge_findings(refine_findings([*scan.findings, *tools.findings]))
-    findings, ignore_notes = suppress_findings(refined, options.ignore_file or options.root / IGNORE_FILE)
-    review = review_findings(findings, options.provider, options.max_review, observer)
-    return ScanRun(
+    run = ScanRun(
         run_id=_run_id(started),
         tool_version=__version__,
         target=str(options.root),
@@ -65,13 +65,44 @@ def run_code_audit(options: AuditOptions, observer: AuditObserver) -> ScanRun:
         files_scanned=scan.files_scanned,
         files_skipped=scan.files_skipped,
         coverage="partial" if scan.read_errors else "complete",
-        findings=review.findings,
-        reviewer=review.reviewer,
-        reviewed=review.reviewed,
-        review_cost_usd=review.cost_usd,
-        notes=scan.notes + tools.notes + ignore_notes + review.notes,
+        findings=(*scan.findings, *tools.findings),
+        reviewer=None,
+        reviewed=0,
+        review_cost_usd=None,
+        notes=scan.notes + tools.notes,
         tools=tools.statuses,
     )
+    return finish_code_run(run, options, observer)
+
+
+def finish_code_run(run: ScanRun, options: AuditOptions, observer: AuditObserver) -> ScanRun:
+    deep = analyze_deep(options.root, options.provider, options.deep_budget, observer)
+    combined = merge_findings(refine_findings([*run.findings, *(deep.findings if deep else ())]))
+    findings, ignore_notes = suppress_findings(combined, options.ignore_file or options.root / IGNORE_FILE)
+    review = review_findings(findings, options.provider, options.max_review, observer)
+    deep_ran = deep is not None and deep.status.state == "ran" and options.provider is not None
+    return run.model_copy(
+        update={
+            "findings": review.findings,
+            "reviewer": review.reviewer or (options.provider.name if deep_ran and options.provider else None),
+            "reviewed": review.reviewed,
+            "review_cost_usd": _sum_costs(review.cost_usd, deep.cost_usd if deep else None),
+            "notes": (*run.notes, *(deep.notes if deep else ()), *ignore_notes, *review.notes),
+            "tools": (*run.tools, *((deep.status,) if deep else ())),
+            "finished_at": datetime.now(UTC),
+        }
+    )
+
+
+def analyze_deep(
+    root: Path, provider: LLMProvider | None, budget: int, observer: AuditObserver
+) -> DeepOutcome | None:
+    if provider is None or budget <= 0:
+        return None
+    outcome = run_deep_analysis(root, provider, load_rules(), budget, observer.stage)
+    if outcome.status.state == "failed":
+        observer.warning(f"Deep analysis skipped: {outcome.status.detail}")
+    return outcome
 
 
 def run_url_audit(
@@ -125,11 +156,12 @@ def suppress_findings(
 def review_findings(
     findings: Sequence[Finding], provider: LLMProvider | None, max_review: int, observer: AuditObserver
 ) -> ReviewOutcome:
-    # Why: a CVE in a lockfile has no code context to judge, and suppressed findings were already decided.
-    skipped = [f for f in findings if f.category == DEPENDENCY_CATEGORY or f.suppressed]
+    # Why: a CVE in a lockfile has no code context to judge, suppressed findings were already decided, and
+    # deep-analysis findings arrive with their own verdict and counterevidence.
+    skipped = [f for f in findings if _not_reviewable(f)]
     # Why: application code is reviewed first, so tests, migrations, and docs never use up the review budget.
     reviewable = sorted(
-        (f for f in findings if f.category != DEPENDENCY_CATEGORY and not f.suppressed),
+        (f for f in findings if not _not_reviewable(f)),
         key=lambda f: (f.file_role != "code", f.severity.rank),
     )
     if provider is None or not reviewable:
@@ -142,6 +174,16 @@ def review_findings(
         observer.warning(f"Review skipped: {exc}")
         return ReviewOutcome(merge_findings(findings), None, 0, None, (f"Review skipped: {exc}",))
     return replace(outcome, findings=merge_findings([*outcome.findings, *skipped]))
+
+
+def _not_reviewable(finding: Finding) -> bool:
+    deep = finding.rule_id.startswith(DEEP_RULE_PREFIX)
+    return deep or finding.suppressed or finding.category == DEPENDENCY_CATEGORY
+
+
+def _sum_costs(*costs: float | None) -> float | None:
+    known = [cost for cost in costs if cost is not None]
+    return sum(known) if known else None
 
 
 def _run_id(started: datetime) -> str:

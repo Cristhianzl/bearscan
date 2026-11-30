@@ -30,7 +30,7 @@ The schema may gain fields in minor releases; consumers should ignore fields the
 | Field | Type | Description |
 |---|---|---|
 | `id` | string | Stable 16-character fingerprint (see [rules](rules.md#how-secret-rules-avoid-noise)). |
-| `rule_id` | string | Built-in rule ID (`py.subprocess-shell`), built-in web check (`web.missing-csp`), or `<tool>.<check>` (`gitleaks.aws-access-token`, `semgrep.<rule>`, `trivy.ds-0002`, `osv-scanner.ghsa-...`, `nuclei.git-config`). |
+| `rule_id` | string | Built-in rule ID (`py.subprocess-shell`), built-in web check (`web.missing-csp`), deep analysis (`deep.access-control`), or `<tool>.<check>` (`gitleaks.aws-access-token`, `semgrep.<rule>`, `trivy.ds-0002`, `osv-scanner.ghsa-...`, `nuclei.git-config`). |
 | `title` | string | Short description. |
 | `category` | string | `secrets`, `injection`, `code` (semgrep), `configuration` (trivy), `dependencies` (osv-scanner), `web` (URL checks), and others. |
 | `severity` | string | `critical`, `high`, `medium`, `low`, or `info`. |

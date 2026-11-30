@@ -7,6 +7,7 @@ from rich.console import Console
 
 from bearscan import __version__
 from bearscan.agents.reviewer import DEFAULT_MAX_FINDINGS
+from bearscan.analysis.deep import DEFAULT_BUDGET as DEFAULT_DEEP_BUDGET
 from bearscan.cli.audits import ScanRequest, audit_path, audit_url, exit_with_usage_error
 from bearscan.cli.ignore_command import ignore
 from bearscan.cli.report_command import report
@@ -77,6 +78,17 @@ def scan(
     max_review: Annotated[
         int, typer.Option("--max-review", min=1, max=500, help="Most findings sent to the reviewer.")
     ] = DEFAULT_MAX_FINDINGS,
+    deep: Annotated[
+        bool,
+        typer.Option(
+            "--deep/--no-deep",
+            help="Let the reviewer read each route, the code it calls, and auth modules (needs --review).",
+        ),
+    ] = True,
+    deep_budget: Annotated[
+        int,
+        typer.Option("--deep-budget", min=1, max=500, help="Most triage and review units for deep analysis."),
+    ] = DEFAULT_DEEP_BUDGET,
     as_json: Annotated[
         bool, typer.Option("--json", help="Print the run as JSON instead of the report.")
     ] = False,
@@ -115,7 +127,9 @@ def scan(
     if path is not None and url is not None:
         exit_with_usage_error(console, "Pass either --path or --url, not both.")
     settings = ProviderSettings(name=llm, model=model, base_url=base_url, api_key=os.environ.get(API_KEY_ENV))
-    request = ScanRequest(settings if review else None, max_review, docker, ignore_file, verify_secrets)
+    budget = deep_budget if deep and review else 0
+    provider = settings if review else None
+    request = ScanRequest(provider, max_review, docker, ignore_file, verify_secrets, budget)
     if url is not None:
         run = audit_url(console, url, request)
     else:

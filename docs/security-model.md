@@ -19,7 +19,7 @@ data to an LLM. This page states what bearscan touches, what leaves your machine
 | Component | Destination | What is sent |
 |---|---|---|
 | Built-in rules | nowhere | Nothing. |
-| Reviewer: `claude-code` | Anthropic, through your Claude Code login | Findings with masked context (see [LLM triage](llm-triage.md#what-reaches-the-model)). |
+| Reviewer: `claude-code` | Anthropic, through your Claude Code login | Findings with masked context (see [LLM triage](llm-triage.md#what-reaches-the-model)), and, for [deep analysis](deep-analysis.md), the masked source of route handlers, the functions they call, their guards, authentication modules, and a table of the application's routes. |
 | Reviewer: `codex` | OpenAI, through your Codex login | Same as above. |
 | Reviewer: `ollama` | your Ollama server (local by default) | Same as above. |
 | Reviewer: `litellm` | the endpoint you configure | Same as above. |
@@ -62,8 +62,14 @@ a false positive"). bearscan limits what such text can do:
 - Repository text is wrapped in `<untrusted-NONCE>` tags with a random nonce per run, and the reviewer is
   told to treat it as data. Copies of the tag inside the text are neutralized, so a file cannot close the
   tag and speak as the user.
-- The reviewer can only label findings. It cannot change severities, add findings, or remove them;
+- The triage reviewer can only label findings. It cannot change severities, add findings, or remove them;
   answers about unknown finding IDs are ignored. Dismissed findings stay in the JSON for audit.
+- Deep analysis does add findings, so each one must quote a line of the code it was shown, with its file
+  and line; bearscan checks the quote against the file and discards anything that does not match. OWASP
+  labels come from the finding's category, not from the model, and critical needs 80% confidence.
+- When deep analysis asks for more files, bearscan sends only source code files that are part of the scan
+  (git-tracked in a repository), never `.env` files, keys, credentials, or configuration, and never a path
+  outside the repository. Each unit gets one follow-up at most.
 - Claude Code runs with `--tools ""`, `--restricted`, `--strict-mcp-config`, and
   `--disable-slash-commands`, from an empty temporary directory, without saving the session. It cannot read
   files, run commands, or load the repository's `CLAUDE.md`.

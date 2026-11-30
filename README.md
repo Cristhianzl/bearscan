@@ -46,6 +46,12 @@ Results go to your terminal, JSON, SARIF for GitHub code scanning, or an executi
   finding carries its CWE, its OWASP Top 10 2025 category, and, where it applies, the OWASP API Security
   Top 10 2023, LLM Top 10 2025 and 2026, and Agentic Top 10 2026 labels
   ([coverage](https://github.com/cristhianzl/bearscan/blob/main/docs/rules.md#standards-coverage)).
+- **Reads your code like a security engineer.** [Deep analysis](https://github.com/cristhianzl/bearscan/blob/main/docs/deep-analysis.md)
+  maps every route (FastAPI, Flask, Express, Next.js, Supabase Edge Functions) with its full URL, its guards,
+  and the functions it calls across files, then has the reviewer trace each handler for missing ownership
+  checks (IDOR), missing authentication, injection, SSRF, and logic flaws that line-based rules miss. Every
+  finding must quote the exact line it is about, or bearscan discards it, and comes with counterevidence, a
+  fix, and the test that proves it.
 - **AI apps and agents.** Catches model output executed as code or rendered as HTML, agents with shell
   tools, `trust_remote_code=True`, pickled models and vector stores, LLM keys shipped to browsers, and user
   input in system prompts.
@@ -121,10 +127,11 @@ tool, for amd64 and arm64. Manual installs, reviewers, and upgrades are covered 
 ## Usage
 
 ```bash
-bearscan scan                                      # scan the current directory, triage with Claude Code
+bearscan scan                                      # scan the current directory, deep analysis and triage
 bearscan scan --path ./my-repo                     # scan another repository
 bearscan scan --llm codex                          # triage with Codex
 bearscan scan --llm ollama                         # triage with a local model
+bearscan scan --deep-budget 60                     # deep analysis over more of a large application
 bearscan scan --no-review                          # deterministic checks only
 bearscan scan --json > run.json                    # machine-readable output
 bearscan scan --sarif out.sarif --fail-on high     # CI: SARIF, and exit code 3 on high or critical
@@ -143,6 +150,7 @@ bearscan update                                    # upgrade bearscan
 | `--llm` | `claude-code` (default), `codex`, `ollama`, or `litellm`. |
 | `--model`, `--llm-base-url` | Model and endpoint for the reviewer. |
 | `--max-review N` | Most findings sent to the reviewer (default: 60). |
+| `--deep/--no-deep`, `--deep-budget N` | Deep analysis of routes and auth code (default: on, 20 units). |
 | `--json` | Print the run as JSON instead of the report. |
 | `--sarif FILE` | Also write SARIF 2.1.0 for code scanning. |
 | `--fail-on SEVERITY` | Exit with code 3 when an open finding is this severe or worse. |
@@ -159,12 +167,13 @@ Every option, environment variable, and exit code is in the [usage guide](https:
    scale with CWE and OWASP Top 10 2025 labels.
 3. **Refine:** one finding per secret and per statement, a severity step down outside production code,
    and the `.bearscanignore` suppressions.
-4. **Review** the open findings that have code context, production code first, with the LLM backend you
-   chose.
+4. **Review** with the LLM backend you chose: deep analysis reads every route, the code it calls, and its
+   guards to find what rules miss, and triage labels the open findings, production code first.
 5. **Report** in the terminal, JSON, SARIF, or PDF, and save the run privately.
 
-Deterministic checks decide what a finding is and how severe it is; the reviewer only adds a verdict and a
-fix. See the [architecture](https://github.com/cristhianzl/bearscan/blob/main/docs/architecture.md) for the details.
+For rule and tool findings, deterministic checks decide what a finding is and how severe it is, and the
+reviewer only adds a verdict and a fix. Deep analysis findings come from the reviewer, but each must quote
+the exact line it is about, or bearscan discards it. See the [architecture](https://github.com/cristhianzl/bearscan/blob/main/docs/architecture.md) for the details.
 
 ### External tools
 
