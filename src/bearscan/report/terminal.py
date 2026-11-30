@@ -61,11 +61,13 @@ def build_summary(run: ScanRun, actionable: Sequence[Finding]) -> Panel:
     return Panel(Group(*rows), title=Text("bearscan", style="heading"), title_align="left", box=box.ROUNDED)
 
 
-def build_review_line(run: ScanRun, dismissed: int) -> str:
+def build_review_line(run: ScanRun, dismissed: int) -> Text:
+    if run.review_error is not None:
+        return Text(f"failed: {run.review_error}", style="warn")
     if run.reviewer is None:
-        return "not run"
+        return Text("not run")
     cost = f", ~${run.review_cost_usd:.2f}" if run.review_cost_usd is not None else ""
-    return (
+    return Text(
         f"{run.reviewed} findings triaged by {run.reviewer}, {dismissed} dismissed as false positives{cost}"
     )
 

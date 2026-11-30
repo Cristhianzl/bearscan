@@ -22,7 +22,6 @@ from bearscan.report.theme import THEME
 LLAMA_SERVER = "llama-server"
 DEFAULT_PORT = 8080
 DEFAULT_HOST = "127.0.0.1"
-DEFAULT_CTX = 8192
 DEFAULT_UBATCH = 256
 HEALTH_TIMEOUT_S = 2.0
 HEALTH_INTERVAL_S = 1.0
@@ -37,12 +36,15 @@ model_app = typer.Typer(name="model", no_args_is_help=True, help="Run a local GG
 
 
 def build_serve_argv(server: str, spec: ModelSpec, host: str, port: int, ctx: int, ubatch: int) -> list[str]:
-    # Why: flash attention and a small physical batch keep the Metal/GPU compute buffer small, so a 20+ GB
-    # model still runs inference on a tight-memory laptop instead of failing with a Metal "Compute error".
-    return [
+    # Why: flash attention and a small ubatch keep the Metal compute buffer small enough for laptops; one slot
+    # keeps the whole window, and --no-mmproj skips the vision projector -hf loads that triage never uses.
+    argv = [
         server, "-hf", spec.hf_ref, "--host", host, "--port", str(port),
-        "--ctx-size", str(ctx), "--ubatch-size", str(ubatch), "-fa", "on",
+        "--ctx-size", str(ctx), "--parallel", "1", "--ubatch-size", str(ubatch), "-fa", "on", "--no-mmproj",
     ]  # fmt: skip
+    if spec.cache_type is not None:
+        argv += ["--cache-type-k", spec.cache_type, "--cache-type-v", spec.cache_type]
+    return argv
 
 
 def _server_is_up(base_url: str) -> bool:
@@ -109,7 +111,7 @@ def local_llama_server(model_alias: str, base_url: str, console: Console) -> Ite
     )
     handle = log_file.open("w", encoding="utf-8")
     process = subprocess.Popen(  # noqa: S603
-        build_serve_argv(server, spec, host, port, DEFAULT_CTX, DEFAULT_UBATCH),
+        build_serve_argv(server, spec, host, port, spec.ctx, DEFAULT_UBATCH),
         stdout=handle,
         stderr=subprocess.STDOUT,
     )
@@ -155,7 +157,9 @@ def serve(
     ] = DEFAULT_ALIAS,
     port: Annotated[int, typer.Option("--port", help="Port for the local server.")] = DEFAULT_PORT,
     host: Annotated[str, typer.Option("--host", help="Host to bind the local server to.")] = DEFAULT_HOST,
-    ctx: Annotated[int, typer.Option("--ctx-size", min=512, help="Context window size.")] = DEFAULT_CTX,
+    ctx: Annotated[
+        int | None, typer.Option("--ctx-size", min=512, help="Context window size (default: the model's).")
+    ] = None,
     ubatch: Annotated[
         int,
         typer.Option("--ubatch", min=16, help="Physical batch size; lower it if you hit a compute error."),
@@ -186,4 +190,6 @@ def serve(
         )
     )
     console.print(Text("In another terminal: bearscan scan --llm llama", style="muted"))
-    raise typer.Exit(code=run_interactive(build_serve_argv(server, spec, host, port, ctx, ubatch)))
+    raise typer.Exit(
+        code=run_interactive(build_serve_argv(server, spec, host, port, ctx or spec.ctx, ubatch))
+    )

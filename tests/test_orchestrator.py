@@ -14,9 +14,15 @@ from support import (
 )
 
 from bearscan.adapters.execution import Toolbox
-from bearscan.agents.orchestrator import NO_URL_TOOLS_NOTE, AuditOptions, run_code_audit, run_url_audit
+from bearscan.agents.orchestrator import (
+    NO_URL_TOOLS_NOTE,
+    AuditOptions,
+    local_profile,
+    run_code_audit,
+    run_url_audit,
+)
 from bearscan.llm.base import LLMResponse, StructuredRequest
-from bearscan.llm.errors import LLMUnavailableError
+from bearscan.llm.errors import LLMContextError, LLMUnavailableError
 
 
 class RecordingObserver:
@@ -138,3 +144,39 @@ def test_should_drop_semgrep_duplicate_when_builtin_rule_flags_the_same_line(tmp
         "py.subprocess-shell",
         "semgrep.python.tainted-sql",
     ]
+
+
+def test_should_record_the_review_error_when_the_context_runs_out(tmp_path: Path) -> None:
+    write_tree(tmp_path, {"app.py": "subprocess.run(cmd, shell=True)\n"})
+
+    def overflow(_: StructuredRequest) -> LLMResponse:
+        raise LLMContextError("llama.cpp ran out of context: request (9355 tokens) exceeds 8192.")
+
+    observer = RecordingObserver()
+    run = run_code_audit(
+        AuditOptions(root=tmp_path, provider=FakeProvider(overflow), toolbox=NO_TOOLS), observer
+    )
+
+    assert run.reviewer is None
+    assert run.review_error == "llama.cpp ran out of context: request (9355 tokens) exceeds 8192."
+    assert observer.warnings == [f"Review skipped: {run.review_error}"]
+
+
+def test_should_size_the_local_profile_from_the_server_context() -> None:
+    sized = local_profile(32_768)
+
+    assert (sized.batch_size, sized.workers) == (5, 1)
+    assert sized.max_prompt_chars == (32_768 - 8_192) * 3
+    assert local_profile(None).max_prompt_chars is None
+
+
+def test_should_send_findings_in_small_batches_with_a_local_profile(tmp_path: Path) -> None:
+    write_tree(tmp_path, {"app.py": "".join(f"eval(code_{n})\n" for n in range(7))})
+    provider = FakeProvider(lambda _: LLMResponse(data={"reviews": []}), name="llama")
+
+    run_code_audit(
+        AuditOptions(root=tmp_path, provider=provider, toolbox=NO_TOOLS, profile=local_profile(None)),
+        RecordingObserver(),
+    )
+
+    assert len(provider.requests) == 2

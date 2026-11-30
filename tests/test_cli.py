@@ -1,14 +1,21 @@
 import json
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
+from rich.console import Console
 from support import no_web_checks, write_tree
 from typer.testing import CliRunner
 
+from bearscan.agents.orchestrator import CallProfile
+from bearscan.cli import audits
 from bearscan.cli.app import app
 from bearscan.core.models import Evidence, Finding, Location
+from bearscan.core.run import ScanRun
 from bearscan.core.severity import Severity
-from bearscan.report.terminal import format_location
+from bearscan.llm.factory import ProviderName, ProviderSettings
+from bearscan.report.terminal import build_summary, format_location
+from bearscan.report.theme import THEME
 
 WIDE_TERMINAL = {"COLUMNS": "200", "NO_COLOR": "1"}
 
@@ -116,3 +123,56 @@ def test_should_show_url_without_line_number_when_reporting_web_findings() -> No
     )
 
     assert format_location(finding) == "https://staging.example.com/"
+
+
+def _summary_text(run: ScanRun) -> str:
+    console = Console(theme=THEME, record=True, width=200, color_system=None)
+    console.print(build_summary(run, []))
+    return console.export_text()
+
+
+def _run(**overrides: object) -> ScanRun:
+    now = datetime.now(UTC)
+    values: dict[str, object] = {
+        "run_id": "20261130T000000Z-abc123",
+        "tool_version": "0",
+        "target": "/repo",
+        "started_at": now,
+        "finished_at": now,
+        "files_scanned": 1,
+        "files_skipped": 0,
+        "coverage": "complete",
+        "findings": (),
+        "reviewer": "llama",
+        "reviewed": 0,
+        "review_cost_usd": None,
+        "notes": (),
+    }
+    values.update(overrides)
+    return ScanRun.model_validate(values)
+
+
+def test_should_show_the_review_failure_in_the_summary_when_review_failed() -> None:
+    text = _summary_text(_run(review_error="all 3 review batches failed, see the notes"))
+
+    assert "Review    failed: all 3 review batches failed, see the notes" in text
+    assert "triaged by" not in text
+
+
+def test_should_warn_before_scanning_when_llama_context_is_too_small(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(audits, "server_context", lambda _url: 8192)
+    console = Console(theme=THEME, record=True, width=300, color_system=None)
+
+    profile = audits._call_profile(console, ProviderSettings(name=ProviderName.LLAMA))
+
+    assert "llama.cpp gives each request 8192 tokens of context" in console.export_text()
+    assert (profile.batch_size, profile.workers) == (5, 1)
+
+
+def test_should_keep_the_default_profile_for_cloud_reviewers() -> None:
+    console = Console(theme=THEME, record=True, width=300, color_system=None)
+
+    profile = audits._call_profile(console, ProviderSettings(name=ProviderName.CLAUDE_CODE))
+
+    assert profile == CallProfile()
+    assert console.export_text() == ""

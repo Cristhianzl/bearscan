@@ -27,3 +27,4 @@ class ScanRun(FrozenModel):
     notes: tuple[str, ...]
     kind: Literal["path", "url"] = "path"
     tools: tuple[ToolStatus, ...] = ()
+    review_error: str | None = None

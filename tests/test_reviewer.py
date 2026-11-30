@@ -109,3 +109,28 @@ def test_should_neutralize_forged_closing_tag_when_rendering_repository_text() -
     rendered = render_finding(forged, "abc")
 
     assert rendered.count("</untrusted-abc>") == 1
+
+
+def test_should_report_an_error_when_every_batch_fails() -> None:
+    def fail(_: StructuredRequest) -> LLMResponse:
+        raise LLMResponseError("answered without a JSON object")
+
+    outcome = ReviewerAgent(FakeProvider(fail), batch_size=2).review(FINDINGS)
+
+    assert outcome.reviewed == 0
+    assert outcome.error == "all 2 review batches failed, see the notes"
+
+
+def test_should_not_report_an_error_when_some_batches_succeed() -> None:
+    calls: list[int] = []
+
+    def first_fails(request: StructuredRequest) -> LLMResponse:
+        calls.append(1)
+        if len(calls) == 1:
+            raise LLMResponseError("timeout")
+        return LLMResponse(data={"reviews": [review_entry(FINDINGS[2].id, "true_positive")]})
+
+    outcome = ReviewerAgent(FakeProvider(first_fails), batch_size=2).review(FINDINGS)
+
+    assert outcome.reviewed == 1
+    assert outcome.error is None

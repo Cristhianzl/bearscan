@@ -1,3 +1,5 @@
+import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -16,7 +18,7 @@ from bearscan.checks.rules import load_rules
 from bearscan.checks.sources import EvidenceReader
 from bearscan.core.severity import Severity, Verdict
 from bearscan.llm.base import LLMResponse, StructuredRequest
-from bearscan.llm.errors import LLMResponseError, LLMUnavailableError
+from bearscan.llm.errors import LLMContextError, LLMResponseError, LLMUnavailableError
 
 QUOTE = "    return await store.load(db, item_id)"
 
@@ -233,3 +235,50 @@ class RecordingStage:
 
     def warning(self, message: str) -> None:
         self.stages.append(message)
+
+
+def test_should_stop_deep_analysis_when_the_context_runs_out(tmp_path: Path) -> None:
+    root = write_tree(tmp_path, FASTAPI_APP)
+    message = (
+        "llama.cpp ran out of context: request (14271 tokens) exceeds the available context size (8192)."
+    )
+
+    def overflow(_: StructuredRequest) -> LLMResponse:
+        raise LLMContextError(message)
+
+    provider = FakeProvider(overflow)
+    outcome = run_deep_analysis(root, provider, load_rules(), budget=3)
+
+    assert outcome.status.state == "failed"
+    assert outcome.notes == (f"Deep analysis skipped: {message}",)
+    assert len(provider.requests) == 1
+
+
+def test_should_leave_out_requested_files_that_would_overflow_the_prompt_budget(tmp_path: Path) -> None:
+    root = write_tree(tmp_path, FASTAPI_APP)
+    provider = scripted(deep_answer(need=("app/main.py",)), deep_answer(item()))
+
+    run_deep_analysis(root, provider, load_rules(), budget=2, max_prompt_chars=1)
+
+    assert not any("File app/main.py" in r.prompt for r in provider.requests)
+
+
+def test_should_send_one_request_at_a_time_with_one_worker(tmp_path: Path) -> None:
+    root = write_tree(tmp_path, FASTAPI_APP)
+    active: list[int] = []
+    peak: list[int] = [0]
+    lock = threading.Lock()
+    inner = scripted(deep_answer(item()))
+
+    def tracked(request: StructuredRequest) -> LLMResponse:
+        with lock:
+            active.append(1)
+            peak[0] = max(peak[0], len(active))
+        time.sleep(0.01)
+        with lock:
+            active.pop()
+        return inner.complete_json(request)
+
+    run_deep_analysis(root, FakeProvider(tracked), load_rules(), budget=5, workers=1)
+
+    assert peak[0] == 1

@@ -5,6 +5,32 @@ All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.0] - 2026-11-30
+
+### Fixed
+
+- `--llm llama` triaged nothing on real repositories. `bearscan model serve` and `--serve` started llama.cpp
+  with an 8192-token context split across four parallel slots, while bearscan's prompts reach about 40,000
+  tokens, so deep analysis failed with context errors and every review batch was cut off before its JSON
+  answer. Each catalog model now has its own context (65,536 tokens for `cyber-tiel`, 32,768 with a q8_0
+  cache for `qwen-coder`), the server runs a single slot, and the vision projector that `-hf` downloads is no
+  longer loaded.
+- Built-in code rules no longer fire inside comments, docstrings, or Python string literals: `eval (` in a
+  docstring, a log message that mentions `shell=True`, a docstring example with `.execute(f"...")`, or a
+  comment saying the code never uses `dangerouslySetInnerHTML`. Secret rules still match everywhere.
+- A one-line placeholder private key (`"-----BEGIN PRIVATE KEY-----\nMIGT...\n-----END PRIVATE KEY-----"`)
+  and a `"$VAR"` reference assigned to a password are no longer reported as secrets.
+
+### Changed
+
+- With `--llm llama`, bearscan asks the server for its context window, warns before the scan when it is below
+  32,768 tokens, sends findings in batches of 5 and requests one at a time, and leaves out deep-analysis
+  follow-up files that would not fit. It also turns the model's thinking mode off: thinking made each batch
+  take 2.5 to 5 minutes on a laptop instead of about 30 seconds.
+- A context-window error now stops the review or the deep analysis at once with a clear message instead of
+  failing on every remaining request. When no finding could be triaged, the summary shows
+  `Review failed: <reason>`, and the JSON run has a new `review_error` field.
+
 ## [0.6.0] - 2026-11-30
 
 ### Added

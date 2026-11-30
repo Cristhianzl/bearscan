@@ -23,7 +23,9 @@ class OpenAICompatibleProvider:
         name: str = PROVIDER_NAME,
         service: str = DEFAULT_SERVICE,
         hint: str = DEFAULT_HINT,
+        context_hint: str = "",
         default_base_url: str = DEFAULT_BASE_URL,
+        extra_body: JsonObject | None = None,
         timeout_s: float = DEFAULT_TIMEOUT_S,
         transport: httpx.BaseTransport | None = None,
     ) -> None:
@@ -33,6 +35,8 @@ class OpenAICompatibleProvider:
         self._name = name
         self._service = service
         self._hint = hint
+        self._context_hint = context_hint
+        self._extra_body: JsonObject = extra_body or {}
         self._timeout_s = timeout_s
         self._transport = transport
 
@@ -51,6 +55,7 @@ class OpenAICompatibleProvider:
                 "type": "json_schema",
                 "json_schema": {"name": SCHEMA_NAME, "schema": request.json_schema},
             },
+            **self._extra_body,
         }
         headers = {"Authorization": f"Bearer {self._api_key}"} if self._api_key else {}
         payload = post_json(
@@ -61,6 +66,7 @@ class OpenAICompatibleProvider:
             timeout_s=self._timeout_s,
             service=self._service,
             hint=self._hint,
+            context_hint=self._context_hint,
             transport=self._transport,
         )
         content = _first_message_content(payload)

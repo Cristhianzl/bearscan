@@ -11,7 +11,9 @@ from bearscan.adapters.web import validate_target_url
 from bearscan.agents.container import ContainerError, default_image, scan_in_container
 from bearscan.agents.orchestrator import (
     AuditOptions,
+    CallProfile,
     finish_code_run,
+    local_profile,
     run_code_audit,
     run_url_audit,
     suppress_findings,
@@ -21,7 +23,8 @@ from bearscan.core.ignore import IGNORE_FILE
 from bearscan.core.run import ScanRun
 from bearscan.llm.base import LLMProvider
 from bearscan.llm.errors import LLMConfigError
-from bearscan.llm.factory import ProviderSettings, build_provider
+from bearscan.llm.factory import LLAMA_BASE_URL, ProviderName, ProviderSettings, build_provider
+from bearscan.llm.llama import RECOMMENDED_CONTEXT, server_context
 
 USAGE_ERROR_EXIT = 2
 RUNTIME_ERROR_EXIT = 1
@@ -42,8 +45,9 @@ def audit_path(console: Console, root: Path, request: ScanRequest) -> ScanRun:
     observer = make_observer(console)
     try:
         toolbox = Toolbox(verify_secrets=request.verify_secrets)
+        profile = _call_profile(console, request.provider)
         options = AuditOptions(
-            root, provider, request.max_review, toolbox, request.ignore_file, request.deep_budget
+            root, provider, request.max_review, toolbox, request.ignore_file, request.deep_budget, profile
         )
         if not request.use_docker:
             return run_code_audit(options, observer)
@@ -74,6 +78,20 @@ def audit_url(console: Console, url: str, request: ScanRequest) -> ScanRun:
 def exit_with_usage_error(console: Console, message: str) -> NoReturn:
     console.print(Text(message, style="warn"))
     raise typer.Exit(code=USAGE_ERROR_EXIT)
+
+
+def _call_profile(console: Console, settings: ProviderSettings | None) -> CallProfile:
+    if settings is None or settings.name is not ProviderName.LLAMA:
+        return CallProfile()
+    context = server_context(settings.base_url or LLAMA_BASE_URL)
+    if context is not None and context < RECOMMENDED_CONTEXT:
+        message = (
+            f"llama.cpp gives each request {context} tokens of context; bearscan needs {RECOMMENDED_CONTEXT} "
+            f"or more, so long prompts will fail. Restart it with `bearscan model serve` or "
+            f"`llama-server --ctx-size {RECOMMENDED_CONTEXT}`."
+        )
+        console.print(Text(message, style="warn"))
+    return local_profile(context)
 
 
 def _provider(console: Console, settings: ProviderSettings | None) -> LLMProvider | None:

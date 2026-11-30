@@ -42,6 +42,7 @@ class ReviewOutcome:
     reviewed: int
     cost_usd: float | None
     notes: tuple[str, ...]
+    error: str | None = None
 
 
 class ReviewerAgent:
@@ -78,7 +79,10 @@ class ReviewerAgent:
         merged = tuple(
             f.model_copy(update={"review": reviews[f.id]}) if f.id in reviews else f for f in findings
         )
-        return ReviewOutcome(merged, self._provider.name, len(reviews), cost, tuple(notes))
+        error = (
+            f"all {len(batches)} review batches failed, see the notes" if batches and not reviews else None
+        )
+        return ReviewOutcome(merged, self._provider.name, len(reviews), cost, tuple(notes), error)
 
     def _review_batch(
         self, batch: Sequence[Finding], number: int, notes: list[str]

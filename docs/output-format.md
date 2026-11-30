@@ -22,6 +22,7 @@ The schema may gain fields in minor releases; consumers should ignore fields the
 | `reviewer` | string or null | Backend that triaged the findings, or `null` if no review ran. |
 | `reviewed` | integer | Number of findings that received a review. |
 | `review_cost_usd` | number or null | Cost reported by the backend (Claude Code reports one; the others do not). |
+| `review_error` | string or null | Why the review failed (the backend stopped, ran out of context, or every batch failed), or `null`. |
 | `notes` | array of string | Run notes, such as skipped files, tool notes, and review limits. |
 | `tools` | array of [ToolStatus](#toolstatus) | One entry per external tool considered for this run. |
 

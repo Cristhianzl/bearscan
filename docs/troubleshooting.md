@@ -25,6 +25,16 @@ LiteLLM routes by model name, so pass the name configured in your proxy, for exa
 Start a local server first with `bearscan model serve` (or your own `llama-server`), then scan in another
 terminal. See the [local model guide](local-model.md).
 
+**`llama.cpp ran out of context` or `llama.cpp gives each request 8192 tokens of context` (with `--llm llama`)**
+The server's context window is too small for bearscan's prompts, so bearscan stops that stage instead of
+failing on every request. Serve the model with `bearscan model serve` or `--serve`, which size the window for
+each model, or start llama-server with `--ctx-size 32768` or more and `--parallel 1`: parallel slots split
+the window between them.
+
+**`Review    failed: all N review batches failed` (with `--llm llama`)**
+Every triage request failed; the notes under the report give each reason. A model that answers without a JSON
+object is usually cut off by a small context window (see above).
+
 **`llama.cpp returned HTTP 500: Compute error` (with `--llm llama`)**
 The GPU ran out of memory for the model. Serve it with a smaller physical batch (`bearscan model serve
 --ubatch 128`), a smaller `--ctx-size`, free memory by closing VMs and emulators, or pick a smaller quant.

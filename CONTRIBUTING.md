@@ -82,7 +82,9 @@ pattern = '''\bshell\s*=\s*True\b'''
 remediation = "Pass the command as a list of arguments without a shell, and validate user-influenced arguments against an allow-list."
 ```
 
-Any rule can set `unless`, a pattern that skips lines matching it. Secret rules can also set
+Any rule can set `unless`, a pattern that skips lines matching it. Set `code_only = true` when the match
+always starts at code syntax (a call, a keyword argument, an assignment), so hits in comments and in Python
+strings and docstrings are skipped; leave it off when the rule must see inside strings. Secret rules can also set
 `secret = true` (mask the match), a named group `(?P<secret>...)` to mask
 only part of it, `fallback = true` (run after the specific rules and skip what they already matched),
 `min_entropy`, `redact_context = true`, and `classifier = "jwt"`. Add `standards = ["API8:2023", ...]` when
@@ -128,9 +130,14 @@ contains a string that looks like a real credential. Then add the rule to the ta
 
 ## Releasing (maintainers)
 
-1. Move the `[Unreleased]` entries in `CHANGELOG.md` under a new version heading and update the links.
-2. Bump `version` in `pyproject.toml`, run `uv lock`, and merge to `main`.
-3. Publish a GitHub release whose tag is `v<version>` and whose notes are that version's changelog
+1. If the release changes the local reviewer (`--llm llama`, `bearscan model`, the review or deep-analysis
+   prompts, batch sizes, or context budgets), run it with the real model on a repository of real size first:
+   `bearscan scan --path <repo> --llm llama --serve --model <alias>`. The summary must show findings triaged
+   (not `failed`), `deep-analysis` must have run, and the notes must hold no context errors. A stub server or
+   a one-file fixture cannot reveal a context window that is too small.
+2. Move the `[Unreleased]` entries in `CHANGELOG.md` under a new version heading and update the links.
+3. Bump `version` in `pyproject.toml`, run `uv lock`, and merge to `main`.
+4. Publish a GitHub release whose tag is `v<version>` and whose notes are that version's changelog
    section. The release workflow checks that the tag matches the package version, builds the sdist and
    wheel once, publishes them to PyPI through Trusted Publishing (the `pypi` environment), attaches them to
    the release with a `SHA256SUMS` file, and publishes the Kali image to `ghcr.io/cristhianzl/bearscan`

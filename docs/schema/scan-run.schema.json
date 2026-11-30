@@ -348,6 +348,18 @@
       },
       "title": "Tools",
       "type": "array"
+    },
+    "review_error": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Review Error"
     }
   },
   "required": [

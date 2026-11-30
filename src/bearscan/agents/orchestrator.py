@@ -9,8 +9,8 @@ from bearscan import __version__
 from bearscan.adapters.execution import Toolbox, run_adapters
 from bearscan.adapters.osv import DEPENDENCY_CATEGORY
 from bearscan.adapters.registry import CODE_ADAPTERS, URL_ADAPTERS
-from bearscan.agents.reviewer import DEFAULT_MAX_FINDINGS, ReviewerAgent, ReviewOutcome
-from bearscan.analysis.deep import DeepOutcome, run_deep_analysis
+from bearscan.agents.reviewer import DEFAULT_BATCH_SIZE, DEFAULT_MAX_FINDINGS, ReviewerAgent, ReviewOutcome
+from bearscan.analysis.deep import MAX_WORKERS, DeepOutcome, run_deep_analysis
 from bearscan.analysis.findings import RULE_PREFIX as DEEP_RULE_PREFIX
 from bearscan.checks.engine import merge_findings, scan_path
 from bearscan.checks.refine import refine_findings
@@ -24,6 +24,11 @@ from bearscan.llm.errors import LLMUnavailableError
 from bearscan.web.checks import WebReport, run_web_checks
 
 RUN_ID_SUFFIX_BYTES = 3
+LOCAL_BATCH_SIZE = 5
+# Why: 3.7 characters per token measured on real Python code with a Qwen tokenizer; 3.0 leaves room for denser
+# text, and the reserve covers the model's reasoning plus its JSON answer.
+CHARS_PER_TOKEN = 3.0
+ANSWER_RESERVE_TOKENS = 8_192
 NO_URL_TOOLS_NOTE = (
     "No external URL tool ran: install testssl.sh, sslscan, whatweb, or nuclei for TLS and exposure checks."
 )
@@ -39,6 +44,21 @@ class AuditObserver(Protocol):
 
 
 @dataclass(frozen=True)
+class CallProfile:
+    batch_size: int = DEFAULT_BATCH_SIZE
+    workers: int = MAX_WORKERS
+    max_prompt_chars: int | None = None
+
+
+def local_profile(context_tokens: int | None) -> CallProfile:
+    """Small batches, one request at a time, and prompts sized to the window a local server reported."""
+    budget = (
+        None if context_tokens is None else int((context_tokens - ANSWER_RESERVE_TOKENS) * CHARS_PER_TOKEN)
+    )
+    return CallProfile(batch_size=LOCAL_BATCH_SIZE, workers=1, max_prompt_chars=budget)
+
+
+@dataclass(frozen=True)
 class AuditOptions:
     root: Path
     provider: LLMProvider | None
@@ -46,6 +66,7 @@ class AuditOptions:
     toolbox: Toolbox = field(default_factory=Toolbox)
     ignore_file: Path | None = None
     deep_budget: int = 0
+    profile: CallProfile = field(default_factory=CallProfile)
 
 
 def run_code_audit(options: AuditOptions, observer: AuditObserver) -> ScanRun:
@@ -76,10 +97,12 @@ def run_code_audit(options: AuditOptions, observer: AuditObserver) -> ScanRun:
 
 
 def finish_code_run(run: ScanRun, options: AuditOptions, observer: AuditObserver) -> ScanRun:
-    deep = analyze_deep(options.root, options.provider, options.deep_budget, observer)
+    deep = analyze_deep(options.root, options.provider, options.deep_budget, observer, options.profile)
     combined = merge_findings(refine_findings([*run.findings, *(deep.findings if deep else ())]))
     findings, ignore_notes = suppress_findings(combined, options.ignore_file or options.root / IGNORE_FILE)
-    review = review_findings(findings, options.provider, options.max_review, observer)
+    review = review_findings(
+        findings, options.provider, options.max_review, observer, options.profile.batch_size
+    )
     deep_ran = deep is not None and deep.status.state == "ran" and options.provider is not None
     return run.model_copy(
         update={
@@ -89,17 +112,31 @@ def finish_code_run(run: ScanRun, options: AuditOptions, observer: AuditObserver
             "review_cost_usd": _sum_costs(review.cost_usd, deep.cost_usd if deep else None),
             "notes": (*run.notes, *(deep.notes if deep else ()), *ignore_notes, *review.notes),
             "tools": (*run.tools, *((deep.status,) if deep else ())),
+            "review_error": review.error,
             "finished_at": datetime.now(UTC),
         }
     )
 
 
 def analyze_deep(
-    root: Path, provider: LLMProvider | None, budget: int, observer: AuditObserver
+    root: Path,
+    provider: LLMProvider | None,
+    budget: int,
+    observer: AuditObserver,
+    profile: CallProfile | None = None,
 ) -> DeepOutcome | None:
     if provider is None or budget <= 0:
         return None
-    outcome = run_deep_analysis(root, provider, load_rules(), budget, observer.stage)
+    profile = profile or CallProfile()
+    outcome = run_deep_analysis(
+        root,
+        provider,
+        load_rules(),
+        budget,
+        observer.stage,
+        workers=profile.workers,
+        max_prompt_chars=profile.max_prompt_chars,
+    )
     if outcome.status.state == "failed":
         observer.warning(f"Deep analysis skipped: {outcome.status.detail}")
     return outcome
@@ -154,7 +191,11 @@ def suppress_findings(
 
 
 def review_findings(
-    findings: Sequence[Finding], provider: LLMProvider | None, max_review: int, observer: AuditObserver
+    findings: Sequence[Finding],
+    provider: LLMProvider | None,
+    max_review: int,
+    observer: AuditObserver,
+    batch_size: int = DEFAULT_BATCH_SIZE,
 ) -> ReviewOutcome:
     # Why: a CVE in a lockfile has no code context to judge, suppressed findings were already decided, and
     # deep-analysis findings arrive with their own verdict and counterevidence.
@@ -167,12 +208,13 @@ def review_findings(
     if provider is None or not reviewable:
         return ReviewOutcome(merge_findings(findings), None, 0, None, ())
     observer.stage(f"Reviewing {min(len(reviewable), max_review)} findings with {provider.name}")
-    agent = ReviewerAgent(provider, max_findings=max_review)
+    agent = ReviewerAgent(provider, max_findings=max_review, batch_size=batch_size)
     try:
         outcome = agent.review(reviewable, observer.review_progress)
     except LLMUnavailableError as exc:
         observer.warning(f"Review skipped: {exc}")
-        return ReviewOutcome(merge_findings(findings), None, 0, None, (f"Review skipped: {exc}",))
+        notes = (f"Review skipped: {exc}",)
+        return ReviewOutcome(merge_findings(findings), None, 0, None, notes, str(exc))
     return replace(outcome, findings=merge_findings([*outcome.findings, *skipped]))
 
 

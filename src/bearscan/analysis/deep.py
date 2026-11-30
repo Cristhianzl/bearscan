@@ -57,6 +57,9 @@ def run_deep_analysis(
     rules: Sequence[Rule],
     budget: int = DEFAULT_BUDGET,
     stage: Stage | None = None,
+    *,
+    workers: int = MAX_WORKERS,
+    max_prompt_chars: int | None = None,
 ) -> DeepOutcome:
     stage = stage or _quiet
     inventory = collect_files(root)
@@ -66,7 +69,8 @@ def run_deep_analysis(
         return DeepOutcome(
             (), ToolStatus(name=TOOL_NAME, state="skipped", detail=NOTHING_TO_REVIEW), None, ()
         )
-    session = _Session(provider, reader, {p.relative_to(root).as_posix() for p in inventory.files}, stage)
+    known = {p.relative_to(root).as_posix() for p in inventory.files}
+    session = _Session(provider, reader, known, stage, workers, max_prompt_chars)
     try:
         stage(f"Mapping {len(code_map.routes)} routes for review")
         boosted = session.triage(triage_rows(code_map, reader.source), max(1, budget // TRIAGE_SHARE))
@@ -86,11 +90,21 @@ def run_deep_analysis(
 
 
 class _Session:
-    def __init__(self, provider: LLMProvider, reader: EvidenceReader, known: set[str], stage: Stage) -> None:
+    def __init__(
+        self,
+        provider: LLMProvider,
+        reader: EvidenceReader,
+        known: set[str],
+        stage: Stage,
+        workers: int,
+        max_prompt_chars: int | None,
+    ) -> None:
         self._provider = provider
         self._reader = reader
         self._known = known
         self._stage = stage
+        self._workers = workers
+        self._max_prompt_chars = max_prompt_chars
         self._lock = threading.Lock()
         self.calls = 0
         self.cost: float | None = None
@@ -112,7 +126,7 @@ class _Session:
 
     def review(self, units: Sequence[ReviewUnit]) -> list[Finding]:
         findings: list[Finding] = []
-        with ThreadPoolExecutor(max_workers=MAX_WORKERS) as pool:
+        with ThreadPoolExecutor(max_workers=self._workers) as pool:
             futures: dict[Future[list[Finding]], ReviewUnit] = {pool.submit(self._unit, u): u for u in units}
             for done, future in enumerate(as_completed(futures), start=1):
                 self._stage(f"Deep analysis {done}/{len(units)}: {futures[future].title}")
@@ -145,7 +159,9 @@ class _Session:
         if answer is None:
             return []
         allowed = set(unit.files)
-        sections, extra = self._extra_files(answer.need_files, allowed)
+        sections, extra = self._extra_files(
+            answer.need_files, allowed, len(request.system) + len(request.prompt)
+        )
         if sections:
             final = self._ask(self._deep_request(unit, sections), DeepAnswer, unit.title)
             answer = final if final is not None else answer
@@ -156,18 +172,27 @@ class _Session:
         prompt = build_deep_prompt(unit.title, unit.body, secrets.token_hex(NONCE_BYTES), extra)
         return StructuredRequest(system=DEEP_SYSTEM_PROMPT, prompt=prompt, json_schema=DEEP_SCHEMA)
 
-    def _extra_files(self, requested: Sequence[str], allowed: set[str]) -> tuple[list[str], set[str]]:
+    def _extra_files(
+        self, requested: Sequence[str], allowed: set[str], used_chars: int
+    ) -> tuple[list[str], set[str]]:
         sections: list[str] = []
         files: set[str] = set()
+        # Why: a local server has a fixed context window; requested files that would overflow it are left out.
+        room = None if self._max_prompt_chars is None else self._max_prompt_chars - used_chars
         for raw in requested[:MAX_NEEDED_FILES]:
             path = PurePosixPath(raw.strip().removeprefix("./")).as_posix()
             # Why: only files listed for the scan (git-tracked when in git) and only inside the repository.
             if path in allowed or path not in self._known or not _sendable(path):
                 continue
             source = self._reader.source(path)
-            if source is not None and source.lines:
-                sections.append(render_lines(source, 1, len(source.lines), f"File {path}"))
-                files.add(path)
+            if source is None or not source.lines:
+                continue
+            section = render_lines(source, 1, len(source.lines), f"File {path}")
+            if room is not None and len(section) > room:
+                continue
+            room = None if room is None else room - len(section)
+            sections.append(section)
+            files.add(path)
         return sections, files
 
     def _accept(self, item: DeepItem, allowed: set[str]) -> Finding | None:

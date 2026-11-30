@@ -9,6 +9,8 @@ class ModelSpec:
     approx_gb: float
     summary: str
     uncensored: bool = False
+    ctx: int = 32_768
+    cache_type: str | None = None
 
     @property
     def hf_ref(self) -> str:
@@ -25,6 +27,9 @@ KNOWN_MODELS: dict[str, ModelSpec] = {
         quant="Q4_K_M",
         approx_gb=9.0,
         summary="Mainstream coding model, recommended default for local triage.",
+        # Why: 32k is the model's native window; its full-attention cache costs ~6 GB at f16, ~3 GB at q8_0.
+        ctx=32_768,
+        cache_type="q8_0",
     ),
     "cyber-tiel": ModelSpec(
         alias="cyber-tiel",
@@ -33,6 +38,8 @@ KNOWN_MODELS: dict[str, ModelSpec] = {
         approx_gb=22.5,
         summary="Security-focused coder. Uncensored/abliterated build; opt-in only.",
         uncensored=True,
+        # Why: one layer in four uses full attention, so 64k (bearscan's largest prompt: ~40k) costs ~1.3 GB.
+        ctx=65_536,
     ),
 }
 
