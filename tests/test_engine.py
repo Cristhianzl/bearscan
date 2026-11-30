@@ -134,3 +134,90 @@ def test_should_keep_only_the_targeted_finding_when_two_rules_flag_one_weakness(
 
     assert [f.rule_id for f in refined] == ["llm.output-to-code-execution"]
     assert refined[0].related_rules == ("py.dynamic-code",)
+
+
+def test_should_skip_code_rule_when_match_is_inside_a_python_docstring() -> None:
+    text = 'def score():\n    """Rank names.\n\n    `line` serves the offline eval (leave it out).\n    """\n'
+
+    assert findings_for(text, "app/name_match.py") == []
+
+
+def test_should_skip_sql_rule_when_example_is_inside_a_python_docstring() -> None:
+    text = (
+        "def safe_identifier(name):\n"
+        '    """Validate an identifier.\n\n'
+        "    Usage:\n"
+        '        await db.execute(text(f"SELECT COUNT(*) FROM {table}"))\n'
+        '    """\n'
+        "    return name\n"
+    )
+
+    assert findings_for(text, "app/utils/sql.py") == []
+
+
+def test_should_skip_code_rule_when_match_is_inside_a_python_string_literal() -> None:
+    text = 'RULES = {\n    "message": "subprocess shell=True is forbidden. Use a list of args.",\n}\n'
+
+    assert findings_for(text, "hooks/check.py") == []
+
+
+def test_should_report_code_rule_when_code_follows_a_docstring() -> None:
+    text = 'def run(cmd):\n    """Run a command."""\n    subprocess.run(cmd, shell=True)\n'
+
+    assert [f.rule_id for f in findings_for(text, "app/run.py")] == ["py.subprocess-shell"]
+
+
+def test_should_keep_reporting_when_python_source_cannot_be_tokenized() -> None:
+    text = 'NOTE = """never closed\nsubprocess.run(cmd, shell=True)\n'
+
+    assert [f.rule_id for f in findings_for(text, "app/broken.py")] == ["py.subprocess-shell"]
+
+
+def test_should_skip_code_rule_when_match_is_inside_a_javascript_comment() -> None:
+    text = (
+        "/** Highlights matches with React text\n"
+        " *  nodes, never dangerouslySetInnerHTML (no XSS risk). */\n"
+        "export function HighlightText() {}\n"
+        "// eval(userCode) is not allowed here\n"
+    )
+
+    assert findings_for(text, "src/HighlightText.tsx") == []
+
+
+def test_should_report_code_rule_when_a_url_string_precedes_it_on_the_line() -> None:
+    text = 'const home = "https://example.com"; el.innerHTML = userInput;\n'
+
+    assert [f.rule_id for f in findings_for(text, "src/page.ts")] == ["js.raw-html-sink"]
+
+
+def test_should_report_code_rule_after_a_template_literal_holding_slashes() -> None:
+    text = 'const s = `${ok ? `a` : "b"} // text`; el.innerHTML = value;\n'
+
+    assert [f.rule_id for f in findings_for(text, "src/view.ts")] == ["js.raw-html-sink"]
+
+
+def test_should_report_secret_when_it_sits_inside_a_comment() -> None:
+    findings = findings_for(f"# old key: {AWS_KEY}\n", "app/settings.py")
+
+    assert [f.rule_id for f in findings] == ["secrets.aws-access-key-id"]
+
+
+def test_should_report_private_key_when_it_sits_inside_a_python_string() -> None:
+    body = "MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC7" * 2
+    text = f'KEY = "{PEM_HEADER}\\n{body}\\n-----END PRIVATE KEY-----"\n'
+
+    assert [f.rule_id for f in findings_for(text, "app/settings.py")] == ["secrets.private-key"]
+
+
+def test_should_skip_private_key_when_block_is_a_one_line_placeholder() -> None:
+    fixture = f'    "{PEM_HEADER}\\\\nabc\\\\n-----END PRIVATE KEY-----",\n'
+    docs = f'APP_STORE_PRIVATE_KEY="{PEM_HEADER}\\nMIGT...\\n-----END PRIVATE KEY-----"\n'
+
+    assert findings_for(fixture, "tests/test_metrics.py") == []
+    assert findings_for(docs, "docs/ops/METRICS.md") == []
+
+
+def test_should_skip_generic_secret_when_value_is_a_shell_variable() -> None:
+    text = '    -Pandroid.injected.signing.store.password="$KEYSTORE_PASSWORD"\n'
+
+    assert findings_for(text, "scripts/verify-android.sh") == []

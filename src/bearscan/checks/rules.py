@@ -30,6 +30,7 @@ class RuleSpec(BaseModel):
     extensions: tuple[str, ...] = ()
     unless: str | None = None
     secret: bool = False
+    code_only: bool = False
     fallback: bool = False
     redact_context: bool = False
     min_entropy: float | None = None

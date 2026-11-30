@@ -9,6 +9,7 @@ cwe = "CWE-78"
 owasp = "A05:2025"
 extensions = [".py"]
 pattern = '''\bshell\s*=\s*True\b'''
+code_only = true
 remediation = "Pass the command as a list of arguments without a shell, and validate user-influenced arguments against an allow-list."
 
 [[rule]]
@@ -20,6 +21,7 @@ cwe = "CWE-78"
 owasp = "A05:2025"
 extensions = [".py"]
 pattern = '''\bos\.(?:system|popen)\s*\(\s*(?:f["']|[A-Za-z_])'''
+code_only = true
 remediation = "Use subprocess.run with a list of arguments and no shell."
 
 [[rule]]
@@ -31,6 +33,7 @@ cwe = "CWE-95"
 owasp = "A05:2025"
 extensions = [".py"]
 pattern = '''(?<![\w.])(?:eval|exec)\s*\('''
+code_only = true
 remediation = "Parse data with json or ast.literal_eval and dispatch through an allow-listed mapping."
 
 [[rule]]
@@ -42,6 +45,7 @@ cwe = "CWE-502"
 owasp = "A08:2025"
 extensions = [".py"]
 pattern = '''\bpickle\.loads?\s*\(|\byaml\.load\s*\(|\bmarshal\.loads?\s*\(|\bjsonpickle\.decode\s*\('''
+code_only = true
 unless = '''SafeLoader|CSafeLoader'''
 remediation = "Never deserialize untrusted data with pickle/marshal; use json, or yaml.safe_load for YAML."
 
@@ -54,6 +58,7 @@ cwe = "CWE-89"
 owasp = "A05:2025"
 extensions = [".py"]
 pattern = '''\.(?:execute|executemany|raw)\s*\(\s*(?:f["']|["'][^"']*["']\s*(?:%|\.format\(|\+))|\btext\s*\(\s*f["']'''
+code_only = true
 remediation = "Use bound parameters (execute(sql, params)) and pick identifiers from an allow-list."
 
 [[rule]]
@@ -66,6 +71,7 @@ owasp = "A04:2025"
 standards = ["API10:2023"]
 extensions = [".py"]
 pattern = '''\bverify\s*=\s*False\b|\bssl\._create_unverified_context\b|\bCERT_NONE\b'''
+code_only = true
 remediation = "Keep verification on; point verify= at your private CA bundle instead of disabling it."
 
 [[rule]]
@@ -78,6 +84,7 @@ owasp = "A02:2025"
 standards = ["API8:2023"]
 extensions = [".py"]
 pattern = '''^\s*DEBUG\s*=\s*True\b|\.run\s*\([^)]*\bdebug\s*=\s*True'''
+code_only = true
 remediation = "Read the debug flag from the environment and default it to off; debug pages leak code, settings and secrets."
 
 [[rule]]
@@ -101,6 +108,7 @@ cwe = "CWE-327"
 owasp = "A04:2025"
 extensions = [".py"]
 pattern = '''\bhashlib\.(?:md5|sha1)\s*\('''
+code_only = true
 unless = '''usedforsecurity\s*=\s*False'''
 remediation = "Use SHA-256 or better for integrity, and Argon2id/scrypt/bcrypt for passwords; mark non-security uses with usedforsecurity=False."
 
@@ -126,4 +134,5 @@ owasp = "A02:2025"
 standards = ["API8:2023"]
 extensions = [".py"]
 pattern = '''\bhost\s*=\s*["']0\.0\.0\.0["']'''
+code_only = true
 remediation = "Bind to 127.0.0.1 for local services, or make the bind address configurable and put the service behind a proxy."

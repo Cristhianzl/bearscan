@@ -9,6 +9,7 @@ cwe = "CWE-79"
 owasp = "A05:2025"
 extensions = [".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs"]
 pattern = '''\bdangerouslySetInnerHTML\b'''
+code_only = true
 unless = '''(?i)sanitiz|DOMPurify'''
 remediation = "Render the value as text, or pass it through a maintained sanitizer such as DOMPurify.sanitize() right before rendering."
 
@@ -21,6 +22,7 @@ cwe = "CWE-79"
 owasp = "A05:2025"
 extensions = [".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".vue", ".svelte"]
 pattern = '''\.(?:innerHTML|outerHTML)\s*=(?!=)|\binsertAdjacentHTML\s*\(|\bdocument\.write(?:ln)?\s*\('''
+code_only = true
 unless = '''(?i)sanitiz|DOMPurify'''
 remediation = "Use textContent or DOM APIs that do not parse HTML; sanitize with DOMPurify only when users must author markup."
 
@@ -45,6 +47,7 @@ cwe = "CWE-95"
 owasp = "A05:2025"
 extensions = [".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".vue", ".svelte"]
 pattern = '''(?<![\w.$])eval\s*\(|\bnew\s+Function\s*\(|\bset(?:Timeout|Interval)\s*\(\s*["'`]'''
+code_only = true
 remediation = "Remove eval/new Function; parse data with JSON.parse and dispatch through an allow-listed map of functions."
 
 [[rule]]
@@ -56,6 +59,7 @@ cwe = "CWE-78"
 owasp = "A05:2025"
 extensions = [".js", ".ts", ".mjs", ".cjs"]
 pattern = '''\b(?:exec|execSync)\s*\(\s*(?:`[^`]*\$\{|["'][^"']*["']\s*\+)|\bspawn(?:Sync)?\s*\([^)]*\bshell\s*:\s*true'''
+code_only = true
 remediation = "Use execFile/spawn with an argument array and no shell, and validate each argument against an allow-list."
 
 [[rule]]
@@ -67,6 +71,7 @@ cwe = "CWE-89"
 owasp = "A05:2025"
 extensions = [".js", ".ts", ".mjs", ".cjs"]
 pattern = '''\$(?:queryRawUnsafe|executeRawUnsafe)\s*\(|\.(?:query|execute|raw)\s*\(\s*`[^`]*\$\{'''
+code_only = true
 remediation = "Use bound parameters ($1, ?) or the ORM's tagged-template API; pick identifiers from an allow-list."
 
 [[rule]]
@@ -79,6 +84,7 @@ owasp = "A07:2025"
 standards = ["API2:2023"]
 extensions = [".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".vue", ".svelte"]
 pattern = '''(?i)(?:local|session)Storage\.setItem\s*\(\s*["'`][^"'`]*(?:token|jwt|session|auth)'''
+code_only = true
 remediation = "Keep session credentials in an HttpOnly, Secure, SameSite cookie set by the server, out of reach of page scripts."
 
 [[rule]]
@@ -91,6 +97,7 @@ owasp = "A02:2025"
 standards = ["API8:2023"]
 extensions = [".js", ".ts", ".mjs", ".cjs"]
 pattern = '''(?i)["']?Access-Control-Allow-Origin["']?\s*[:,]\s*["']\*["']|\borigin\s*:\s*(?:["']\*["']|true\b)'''
+code_only = true
 remediation = "Answer with an explicit allow-list of origins; never reflect the request Origin or combine * with credentials."
 
 [[rule]]
@@ -103,6 +110,7 @@ owasp = "A04:2025"
 standards = ["API10:2023"]
 extensions = [".js", ".ts", ".mjs", ".cjs"]
 pattern = '''\brejectUnauthorized\s*:\s*false\b|NODE_TLS_REJECT_UNAUTHORIZED["']?\s*[:=]\s*["']?0'''
+code_only = true
 remediation = "Keep certificate verification on; trust a private CA by adding it to the trust store instead."
 
 [[rule]]
@@ -114,6 +122,7 @@ cwe = "CWE-201"
 owasp = "A01:2025"
 extensions = [".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".vue", ".svelte"]
 pattern = '''\.postMessage\s*\([^;]*,\s*["']\*["']\s*\)'''
+code_only = true
 remediation = "Pass the exact target origin instead of '*', and compare event.origin exactly in listeners."
 
 [[rule]]
@@ -125,4 +134,5 @@ cwe = "CWE-601"
 owasp = "A01:2025"
 extensions = [".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs"]
 pattern = '''\bredirect\s*\(\s*(?:req\.(?:query|body|params)\b|(?:searchParams|params)\.get\s*\()'''
+code_only = true
 remediation = "Resolve the target URL and allow only your own origin or an allow-list of paths before redirecting."

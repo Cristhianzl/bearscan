@@ -15,6 +15,7 @@ The catalogs are TOML files in
 - [Python](#python)
 - [LLM and AI agent applications](#llm-and-ai-agent-applications)
 - [How secret rules avoid noise](#how-secret-rules-avoid-noise)
+- [How code rules avoid noise](#how-code-rules-avoid-noise)
 - [Standards coverage](#standards-coverage)
 - [Rule format](#rule-format)
 
@@ -94,14 +95,30 @@ The catalogs are TOML files in
   (`secrets.dotenv-assignment` and `secrets.generic-assignment`) skip any span a specific rule already
   matched, so one key is never reported twice.
 - **Entropy and placeholders.** Generic and OpenAI rules require a minimum Shannon entropy of 3.5, and
-  values such as `example`, `placeholder`, `your-...`, `changeme`, `xxxx`, `${VAR}`, and `{{ var }}` are
-  ignored.
+  values such as `example`, `placeholder`, `your-...`, `changeme`, `xxxx`, `${VAR}`, `$VAR`, `%VAR%`, and
+  `{{ var }}` are ignored.
+- **Placeholder keys.** A private key block that opens and closes on one line with at most 40 characters
+  between the markers, such as `"-----BEGIN PRIVATE KEY-----\nMIGT...\n-----END PRIVATE KEY-----"` in docs or
+  a test fixture, is not reported: the shortest real key body (Ed25519) is 64 characters.
+- **Comments and strings still count for secrets.** A key pasted into a comment or a docstring is still a
+  leak, so secret rules match everywhere; only code rules skip comments and strings (see below).
 - **Supabase JWTs.** A hardcoded JWT whose `role` claim is `service_role` is reported as critical, because
   it bypasses Row Level Security. An `anon` key is public by design and is not reported.
 - **Stable IDs.** A finding ID is a hash of the rule, file, and normalized line (or of the file and value
   for secrets), so it stays the same when code above it moves and can be tracked across runs.
 - **Local database URLs.** `secrets.database-url-credentials` ignores URLs whose host is `localhost`,
   `127.0.0.1`, `0.0.0.0`, `[::1]`, or `host.docker.internal`: they are development defaults, not leaks.
+
+## How code rules avoid noise
+
+Rules that look for a dangerous call or setting (`eval(`, `shell=True`, `.execute(f"...`,
+`dangerouslySetInnerHTML`, `verify=False`, and the like) skip a match that starts inside a comment or, in
+Python, inside a string literal or docstring. A docstring example such as
+`await db.execute(text(f"SELECT ... {table}"))`, a log message that mentions `shell=True`, or a comment that
+says the code never uses `dangerouslySetInnerHTML` is not reported. Python files are read with Python's own
+tokenizer; when a file cannot be tokenized, every match is kept. In JavaScript and TypeScript only comments
+are skipped, because JSX text makes string boundaries unreliable. Rules that must see inside strings, such
+as `py.jwt-unverified` (`"verify_signature": False`) and every secret rule, are not affected.
 
 ## File roles and merged findings
 
@@ -227,6 +244,7 @@ Each rule is a `[[rule]]` table:
 | `extensions` | no | File suffixes the rule applies to. Omit to apply to every text file. |
 | `unless` | no | Regular expression; a line that also matches it is skipped. |
 | `secret` | no | `true` to mask the match (or the `secret` named group) everywhere. |
+| `code_only` | no | `true` to skip a match that starts inside a comment, or a Python string or docstring. Set it only when the match always starts at code syntax. |
 | `fallback` | no | `true` to skip spans already matched by a specific secret rule. |
 | `redact_context` | no | `true` to hide the surrounding lines (used for private keys). |
 | `min_entropy` | no | Minimum Shannon entropy of the secret value. |
