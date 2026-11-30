@@ -43,8 +43,10 @@ def update(
     installed = installed_version()
     if installed != latest:
         message = (
-            f"The upgrade command finished, but bearscan {installed} is still installed (maybe from a local "
-            f"path). Reinstall from PyPI, for example: uv tool install --force bearscan=={latest}"
+            f"The upgrade command finished, but bearscan {installed} is still installed. Right after a "
+            "release, PyPI can serve the old package list for a few minutes, so try again later. If bearscan "
+            "came from a local folder or git, reinstall from PyPI, for example: "
+            f"uv tool install --force bearscan=={latest}"
         )
         console.print(Text(message, style="warn"))
         raise typer.Exit(code=RUNTIME_ERROR_EXIT)
