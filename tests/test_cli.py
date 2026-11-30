@@ -60,6 +60,22 @@ def test_should_exit_with_usage_error_when_target_options_are_invalid(repo: Path
     assert result.exit_code == 2
 
 
+def test_should_reject_serve_without_llama_backend(repo: Path) -> None:
+    result = CliRunner().invoke(app, ["scan", "--path", str(repo), "--serve"], env=WIDE_TERMINAL)
+
+    assert result.exit_code == 2
+    assert "--serve only works with --llm llama" in result.output
+
+
+def test_should_reject_serve_without_reviewer(repo: Path) -> None:
+    result = CliRunner().invoke(
+        app, ["scan", "--path", str(repo), "--llm", "llama", "--serve", "--no-review"], env=WIDE_TERMINAL
+    )
+
+    assert result.exit_code == 2
+    assert "--serve needs the reviewer" in result.output
+
+
 def test_should_scan_current_directory_when_no_target_is_given(
     repo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

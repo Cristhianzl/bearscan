@@ -52,6 +52,9 @@ bearscan scan --path ./my-repo --llm litellm --model ollama/llama3.1 --llm-base-
 bearscan model serve                                   # terminal 1: download (first run) + serve
 bearscan scan --path ./my-repo --llm llama             # terminal 2
 
+# Or one command: start the local server just for this scan and stop it after
+bearscan scan --path ./my-repo --llm llama --serve --model cyber-tiel
+
 # Machine-readable output (the report goes to stderr, JSON to stdout)
 bearscan scan --path ./my-repo --json > run.json
 
@@ -79,6 +82,7 @@ bearscan report --pdf bearscan-report.pdf
 | `--llm NAME` | `claude-code` | Reviewer backend: `claude-code`, `codex`, `ollama`, `llama` (local GGUF via llama.cpp), or `litellm`. |
 | `--model NAME` | backend default | Model passed to the backend. Required for `litellm`. |
 | `--llm-base-url URL` | backend default | Endpoint for `ollama` (`http://localhost:11434`), `llama` (`http://localhost:8080/v1`), or `litellm` (`http://localhost:4000/v1`). |
+| `--serve` | off | `--llm llama` only: start a local `llama-server` (model from `--model`, default `qwen-coder`) just for this scan and stop it after. Reuses a server already running at the base URL instead of starting a second one. |
 | `--max-review N` | `60` | Most findings sent to the reviewer, from 1 to 500. The rest stay unreviewed. |
 | `--deep / --no-deep` | `--deep` | [Deep analysis](deep-analysis.md): map every route and its guards, then have the reviewer read the riskiest routes with the code they call. Needs `--review`; path scans only. |
 | `--deep-budget N` | `20` | Most triage calls plus review units for deep analysis, from 1 to 500. A unit may add one follow-up call. |

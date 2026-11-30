@@ -50,6 +50,20 @@ bearscan scan --path . --llm llama
 `--llm-base-url http://localhost:<port>/v1`. Everything else (findings, severities, the report) is identical
 to the other backends; only the triage verdicts come from the local model.
 
+### One command
+
+To avoid two terminals, add `--serve`: bearscan starts the server just for that scan and stops it when the
+scan finishes.
+
+```bash
+bearscan scan --path . --llm llama --serve --model cyber-tiel
+```
+
+The model comes from `--model` (default `qwen-coder`). The first run still downloads the model, so that scan
+waits for the download and load before it triages. If a server is already running at the base URL, `--serve`
+reuses it and leaves it running. Keeping a server up with `bearscan model serve` stays faster for repeated
+scans, since the model loads only once.
+
 ## Hardware and quantization
 
 These are GGUF quantizations: smaller files use less RAM at some quality cost. The model must fit in RAM

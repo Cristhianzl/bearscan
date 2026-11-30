@@ -1,3 +1,4 @@
+import contextlib
 import os
 from pathlib import Path
 from typing import Annotated
@@ -10,13 +11,14 @@ from bearscan.agents.reviewer import DEFAULT_MAX_FINDINGS
 from bearscan.analysis.deep import DEFAULT_BUDGET as DEFAULT_DEEP_BUDGET
 from bearscan.cli.audits import ScanRequest, audit_path, audit_url, exit_with_usage_error
 from bearscan.cli.ignore_command import ignore
-from bearscan.cli.model_command import model_app
+from bearscan.cli.model_command import local_llama_server, model_app
 from bearscan.cli.report_command import report
 from bearscan.cli.setup_command import setup
 from bearscan.cli.update_command import update
 from bearscan.core.severity import Severity
 from bearscan.core.store import save_run
-from bearscan.llm.factory import ProviderName, ProviderSettings
+from bearscan.llm.factory import LLAMA_BASE_URL, ProviderName, ProviderSettings
+from bearscan.llm.models import DEFAULT_ALIAS
 from bearscan.report.sarif import write_sarif
 from bearscan.report.terminal import render_run
 from bearscan.report.theme import THEME
@@ -76,6 +78,13 @@ def scan(
             "--llm-base-url", envvar="BEARSCAN_LLM_BASE_URL", help="Endpoint for ollama or litellm."
         ),
     ] = None,
+    serve: Annotated[
+        bool,
+        typer.Option(
+            "--serve",
+            help="With --llm llama, start a local server for this scan and stop it after (model: --model).",
+        ),
+    ] = False,
     max_review: Annotated[
         int, typer.Option("--max-review", min=1, max=500, help="Most findings sent to the reviewer.")
     ] = DEFAULT_MAX_FINDINGS,
@@ -127,14 +136,24 @@ def scan(
     console = Console(theme=THEME, stderr=as_json)
     if path is not None and url is not None:
         exit_with_usage_error(console, "Pass either --path or --url, not both.")
+    if serve and llm is not ProviderName.LLAMA:
+        exit_with_usage_error(console, "--serve only works with --llm llama.")
+    if serve and not review:
+        exit_with_usage_error(console, "--serve needs the reviewer; drop --no-review.")
     settings = ProviderSettings(name=llm, model=model, base_url=base_url, api_key=os.environ.get(API_KEY_ENV))
     budget = deep_budget if deep and review else 0
     provider = settings if review else None
     request = ScanRequest(provider, max_review, docker, ignore_file, verify_secrets, budget)
-    if url is not None:
-        run = audit_url(console, url, request)
-    else:
-        run = audit_path(console, path or Path.cwd().resolve(), request)
+    server: contextlib.AbstractContextManager[None] = (
+        local_llama_server(model or DEFAULT_ALIAS, base_url or LLAMA_BASE_URL, console)
+        if serve
+        else contextlib.nullcontext()
+    )
+    with server:
+        if url is not None:
+            run = audit_url(console, url, request)
+        else:
+            run = audit_path(console, path or Path.cwd().resolve(), request)
     saved_to = save_run(run)
     if sarif is not None:
         write_sarif(run, sarif)

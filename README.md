@@ -132,6 +132,7 @@ bearscan scan --path ./my-repo                     # scan another repository
 bearscan scan --llm codex                          # triage with Codex
 bearscan scan --llm ollama                         # triage with a local model
 bearscan scan --llm llama                           # triage fully offline with a local GGUF (bearscan model serve)
+bearscan scan --llm llama --serve                   # same, but start the local server for this scan and stop it after
 bearscan scan --deep-budget 60                     # deep analysis over more of a large application
 bearscan scan --no-review                          # deterministic checks only
 bearscan scan --json > run.json                    # machine-readable output

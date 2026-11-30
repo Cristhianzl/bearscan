@@ -5,6 +5,14 @@ All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.0] - 2026-11-30
+
+### Added
+
+- `bearscan scan --llm llama --serve`: start a local llama.cpp server just for this scan and stop it when the
+  scan finishes, so the local reviewer works from a single command. The model comes from `--model` (default
+  `qwen-coder`). If a server is already running at the base URL, `--serve` reuses it and leaves it running.
+
 ## [0.5.0] - 2026-11-30
 
 ### Added
