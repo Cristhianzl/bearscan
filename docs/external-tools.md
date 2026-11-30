@@ -66,14 +66,17 @@ semgrep.dev at each run, so semgrep needs network access.
 ### trivy: infrastructure-as-code misconfigurations
 
 ```text
-trivy fs --scanners misconfig --format json --quiet --output <private temp file> .
+trivy fs --scanners misconfig --format json --quiet --timeout 14m
+         --skip-dirs '**/node_modules' --skip-dirs '**/.venv' ... --output <private temp file> .
 ```
 
 Checks Dockerfiles, Kubernetes manifests, Helm charts, Terraform, CloudFormation, and Azure ARM templates
 against trivy's built-in checks. bearscan keeps failed checks only, with trivy's own
 severity, the check ID (for example `DS-0002` for a container running as root), its resolution, and the
 line. Findings are in the `configuration` category and map to A02:2025 (Security Misconfiguration), or
-A03:2025 for unpinned base images. Runs from the repository root.
+A03:2025 for unpinned base images. Runs from the repository root, skipping the dependency and build folders
+bearscan ignores (`node_modules`, `.venv`, `dist`, `build`, and similar), because trivy does not read
+`.gitignore` and gigabytes of `node_modules` made it time out.
 
 ### osv-scanner: known vulnerabilities in dependencies
 

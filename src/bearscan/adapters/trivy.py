@@ -14,6 +14,7 @@ from bearscan.adapters.base import (
     require_exit,
     rule_id,
 )
+from bearscan.checks.files import IGNORED_DIRS
 from bearscan.core.fingerprint import compute_fingerprint
 from bearscan.core.models import Evidence, Finding, Location
 from bearscan.core.severity import Severity
@@ -26,6 +27,8 @@ SPEC = ToolSpec(
     timeout_s=900.0,
 )
 REPORT_NAME = "trivy.json"
+# Why: below the 15-minute process timeout, so trivy reports its own error instead of being killed.
+TRIVY_TIMEOUT = "14m"
 SEVERITIES = {
     "CRITICAL": Severity.CRITICAL,
     "HIGH": Severity.HIGH,
@@ -67,8 +70,11 @@ REPORT = TypeAdapter(TrivyReport)
 def run_trivy(context: ToolContext) -> ToolOutcome:
     root = Path(context.target)
     report = context.workdir / REPORT_NAME
-    args = ["fs", "--scanners", "misconfig", "--format", "json", "--quiet", "--output", str(report), "."]
-    require_exit(context.invoke(args, cwd=root), SPEC.name)
+    args = ["fs", "--scanners", "misconfig", "--format", "json", "--quiet", "--timeout", TRIVY_TIMEOUT]
+    # Why: trivy ignores .gitignore, so dependency folders (often gigabytes of node_modules) made it time out.
+    for folder in sorted(IGNORED_DIRS):
+        args += ["--skip-dirs", f"**/{folder}"]
+    require_exit(context.invoke([*args, "--output", str(report), "."], cwd=root), SPEC.name)
     return ToolOutcome(parse_trivy_report(read_report(report, SPEC.name), root, context.evidence))
 
 

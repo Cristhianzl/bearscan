@@ -148,3 +148,18 @@ def test_should_download_templates_once_when_nuclei_has_none(tmp_path: Path) -> 
     assert runner.calls[1][0][1:] == ["-update-templates", "-silent"]
     assert len(runner.calls) == 3
     assert outcome.notes == ("nuclei templates were downloaded on this first run.",)
+
+
+def test_should_skip_dependency_folders_and_bound_trivy_time(tmp_path: Path) -> None:
+    def respond(argv: list[str]) -> "subprocess.CompletedProcess[str]":
+        Path(argv[argv.index("--output") + 1]).write_text(TRIVY_REPORT, encoding="utf-8")
+        return completed()
+
+    runner = ScriptedRunner(respond)
+
+    run_trivy(tool_context(str(tmp_path), runner, tmp_path / "work"))
+
+    argv = runner.calls[0][0]
+    skipped = [argv[i + 1] for i, arg in enumerate(argv) if arg == "--skip-dirs"]
+    assert {"**/node_modules", "**/.venv", "**/.git"} <= set(skipped)
+    assert argv[argv.index("--timeout") + 1] == "14m"
