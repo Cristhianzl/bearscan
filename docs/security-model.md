@@ -40,8 +40,11 @@ data to an LLM. This page states what bearscan touches, what leaves your machine
   repository is mounted **read-only**, the tools inside the container have the same network use as in the
   table above, and the LLM review runs on the host, so reviewer credentials never enter the container.
 - `bearscan setup` shows every command before running it and asks first (unless `--yes`). It uses your
-  package manager (`brew`, or `apt-get` through `sudo`), `pipx` or `uv`, and downloads the osv-scanner
-  binary from its GitHub release only after checking the published SHA-256. For the `--url` browser it
+  package manager (`brew`, or `apt-get` through `sudo`), `pipx` or `uv`, and downloads release binaries
+  (osv-scanner, and on Debian and Ubuntu also trufflehog, trivy, and nuclei) from their GitHub releases only
+  after checking each against its published SHA-256. Archives are never unpacked to disk: only the one
+  executable is read from them by name. On macOS it clones WhatWeb at a fixed tag and refuses the checkout
+  unless it is the expected commit. For the `--url` browser it
   installs Playwright into bearscan's own environment and either Kali's `chromium` package or Playwright's
   Chromium download.
 

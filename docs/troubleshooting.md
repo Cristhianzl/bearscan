@@ -35,6 +35,10 @@ bearscan looks for it on the `PATH` of the shell that runs bearscan. Check with 
 git refuses repositories owned by another user, which is common with folders shared into a VM or a
 container. Run `git config --global --add safe.directory <path>` or clone the repository locally.
 
+**`gitleaks failed: ... unknown command "git" for "gitleaks"`**
+Your gitleaks is older than 8.19, as in the Debian and Ubuntu packages. Remove it
+(`sudo apt remove gitleaks`) and run `bearscan setup`, which installs the current release.
+
 **`gitleaks` and `trufflehog` show `skipped: not the top of a git repository`**
 History scanning needs the repository root. Pass the folder that contains `.git`.
 
@@ -70,6 +74,10 @@ nuclei run downloads its templates. The live status line shows which tool is run
 The browser crawl is optional. Run `bearscan setup` to add it, or see
 [Add the browser for `--url`](installation.md#add-the-browser-for---url).
 
+**`The Playwright driver could not start (...)`**
+A system library Playwright needs is missing, usually `libatomic1` on minimal Debian or Ubuntu. Run
+`bearscan setup`, or `sudo apt install libatomic1`.
+
 **`Chromium could not start (...)`**
 Playwright is installed but has no browser. Run `python -m playwright install chromium` with bearscan's
 Python, install your distribution's `chromium` package, or point `BEARSCAN_CHROMIUM` at a Chromium or Chrome
@@ -98,11 +106,25 @@ right above.
 Inside the container, `localhost` is the container. Use `host.docker.internal`, or run without `--docker`.
 
 **`bearscan setup` says it cannot install a tool**
-Your distribution does not package it. The table shows the manual install command, or use `--docker`.
+Your distribution does not package it and bearscan has no other way to install it there. The table shows
+the manual install command, or use `--docker`.
+
+**`WhatWeb v0.6.4 in ... is not commit ...`**
+The WhatWeb checkout in bearscan's data directory is not the expected code. Delete that folder and run
+`bearscan setup` again.
+
+**`uv tool install --force bearscan@latest` installs the old version right after a release**
+PyPI lets its package index be cached for up to ten minutes. Add `--refresh-package bearscan`, as
+`bearscan update` does, or retry a few minutes later.
 
 **`The upgrade command finished, but bearscan X is still installed`**
-bearscan was installed from a local folder or a git URL, which `bearscan update` cannot move to a PyPI
-release. Reinstall from PyPI, for example `uv tool install --force bearscan==<latest>`.
+Right after a release, PyPI's servers can still hand out the previous package list for a few minutes; try
+again later. If it persists, bearscan was installed from a local folder or a git URL, which
+`bearscan update` cannot move to a PyPI release: reinstall from PyPI, for example
+`uv tool install --force bearscan==<latest>`.
+
+**`bearscan update` says it is up to date right after a release**
+PyPI caches its version information for up to 15 minutes. Run it again a little later.
 
 ## CI and the ignore file
 

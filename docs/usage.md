@@ -189,7 +189,8 @@ bearscan update           # upgrade
 ```
 
 `bearscan update` asks PyPI for the latest release and upgrades with the tool that installed bearscan:
-`uv tool install --force bearscan@latest` (keeping the `browser` extra when it is installed),
+`uv tool install --force --refresh-package bearscan bearscan@latest` (keeping the `browser` extra when it
+is installed, and refreshing uv's cached copy of the package index),
 `pipx upgrade bearscan`, or `pip install --upgrade bearscan`. It then checks the installed version and
 tells you if the upgrade did not take.
 

@@ -25,8 +25,9 @@ Let bearscan install everything that is missing (it asks for your sudo password 
 bearscan setup
 ```
 
-It runs `apt-get install` for gitleaks, trufflehog, trivy, testssl.sh, sslscan, whatweb, and nuclei,
-`pipx install semgrep`, and downloads osv-scanner into `~/.local/bin` after checking its SHA-256. For the
+It runs `apt-get install` for trufflehog, trivy, testssl.sh, sslscan, whatweb, and nuclei,
+`pipx install semgrep`, and downloads gitleaks and osv-scanner into `~/.local/bin` after checking their
+SHA-256. For the
 `--url` browser crawl it adds Playwright to bearscan's environment (`pipx inject bearscan playwright`) and
 Kali's `chromium` package, which bearscan finds on its own. To do the same by hand:
 

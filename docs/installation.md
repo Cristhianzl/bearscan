@@ -25,7 +25,7 @@ Every [GitHub release](https://github.com/cristhianzl/bearscan/releases/latest) 
 the source archive, and a `SHA256SUMS` file, and you can install straight from a tag:
 
 ```bash
-pipx install git+https://github.com/cristhianzl/bearscan.git@v0.3.0
+pipx install git+https://github.com/cristhianzl/bearscan.git@v0.3.1
 ```
 
 Check the install:
@@ -77,12 +77,17 @@ bearscan setup --yes        # install without asking
 
 | System | How |
 |---|---|
-| macOS with Homebrew | one `brew install` for every missing tool |
-| Kali, Debian, or Ubuntu | `sudo apt-get install` for packaged tools, `pipx install semgrep` (or `uv tool install`), and the osv-scanner release binary in `~/.local/bin`, verified against its published SHA-256 |
+| macOS with Homebrew | one `brew install` with every missing tool Homebrew has (each formula is checked first, so one missing formula never blocks the others), and WhatWeb built from its pinned v0.6.4 release with Homebrew Ruby, because Homebrew does not package it |
+| Kali, Debian, or Ubuntu | `sudo apt-get install` for packaged tools, `pipx install semgrep` (or `uv tool install`), and official release binaries in `~/.local/bin`, each verified against its published SHA-256: gitleaks always (Debian and Ubuntu ship a version without `gitleaks git`), osv-scanner always, and trufflehog, trivy, and nuclei when apt lacks them |
 | Anything else | prints the manual install command for each tool |
 
-Tools your distribution does not package are listed with their manual install command. The same plan also
-adds the browser for `--url` when it is missing; see the next section.
+The same plan also adds the browser for `--url` when it is missing; see the next section. On Debian and
+Ubuntu without a working `chromium` package it installs `libatomic1` (needed by Playwright's driver) and
+runs `playwright install --with-deps chromium`, which also installs the system libraries Chromium needs.
+
+WhatWeb on macOS lives in bearscan's data directory (`~/Library/Application Support/bearscan/whatweb`) with
+its own Ruby gems, and `~/.local/bin/whatweb` starts it. The checkout must match the release's commit or
+setup stops.
 
 ### Use the Kali image instead
 
@@ -111,13 +116,16 @@ chmod +x ~/.local/bin/osv-scanner
 #### macOS
 
 ```bash
-brew install gitleaks trufflehog semgrep trivy osv-scanner testssl sslscan whatweb nuclei
+brew install gitleaks trufflehog semgrep trivy osv-scanner testssl sslscan nuclei
 ```
+
+Homebrew has no WhatWeb formula; let `bearscan setup` build it, or use `--docker`.
 
 #### Other Linux distributions
 
 Use your package manager where the tool is packaged, `pipx install semgrep` for semgrep, and the release
-binaries from each project for gitleaks, trufflehog, trivy, osv-scanner, and nuclei.
+binaries from each project for gitleaks, trufflehog, trivy, osv-scanner, and nuclei. On Debian and Ubuntu,
+`bearscan setup` does this for you.
 
 | Tool | Minimum version | Project |
 |---|---|---|

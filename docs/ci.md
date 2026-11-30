@@ -26,7 +26,7 @@ jobs:
         with:
           fetch-depth: 0 # full history, so gitleaks and trufflehog see deleted secrets
           persist-credentials: false
-      - uses: cristhianzl/bearscan@v0.3.0
+      - uses: cristhianzl/bearscan@v0.3.1
         id: bearscan
         with:
           fail-on: high
@@ -37,8 +37,8 @@ jobs:
 ```
 
 Pin the action to a release. With a release tag, the action runs the image of the same version, so
-`@v0.3.0` runs `ghcr.io/cristhianzl/bearscan:0.3.0`. If you pin a commit SHA instead, also set
-`version: 0.3.0`; otherwise the image falls back to `latest`.
+`@v0.3.1` runs `ghcr.io/cristhianzl/bearscan:0.3.1`. If you pin a commit SHA instead, also set
+`version: 0.3.1`; otherwise the image falls back to `latest`.
 
 The step mounts the repository **read-only**, runs `bearscan scan --no-review`, writes the SARIF report to
 the workspace, and fails when `fail-on` matches. The report is written before the step fails, which is why
@@ -68,7 +68,7 @@ The container uses the runner's network, so a service started earlier in the sam
 
 ```yaml
       - run: docker compose up -d --wait
-      - uses: cristhianzl/bearscan@v0.3.0
+      - uses: cristhianzl/bearscan@v0.3.1
         with:
           url: http://localhost:8080/
           fail-on: high
@@ -88,7 +88,7 @@ those findings.
 Install bearscan and the tools, or use the image directly:
 
 ```bash
-docker run --rm -v "$PWD:/scan:ro" -v "$PWD/out:/out" ghcr.io/cristhianzl/bearscan:0.3.0 \
+docker run --rm -v "$PWD:/scan:ro" -v "$PWD/out:/out" ghcr.io/cristhianzl/bearscan:0.3.1 \
   scan --path /scan --no-review --sarif /out/bearscan.sarif --fail-on high
 ```
 

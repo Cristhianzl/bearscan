@@ -7,6 +7,25 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-11-30
+
+### Fixed
+
+- `bearscan setup` on macOS installed nothing when one tool had no Homebrew formula: Homebrew aborts the
+  whole `brew install` for one unknown name, and WhatWeb is not in Homebrew. Each formula is now checked
+  first, and WhatWeb is built from its pinned v0.6.4 release with Homebrew Ruby.
+- `bearscan setup` on Debian and Ubuntu left trufflehog, trivy, and nuclei to install by hand because apt
+  does not package them, and installed a gitleaks too old for `gitleaks git`, so gitleaks always failed.
+  It now installs the official release binaries of gitleaks (on every Linux) and of trufflehog, trivy, and
+  nuclei (when apt lacks them), verified against the published SHA-256.
+- The `--url` browser on Debian and Ubuntu without a `chromium` package is installed with `libatomic1` and
+  `playwright install --with-deps`, so Playwright's driver and Chromium have the libraries they need.
+- A `--url` scan crashed when Playwright's driver could not start; it now falls back to reading HTML and
+  says why in the notes.
+- `bearscan update` with uv could reinstall the old release for a few minutes after a new one was published,
+  because uv reused its cached package index. It now refreshes it, and the message for an upgrade that did
+  not take explains this case.
+
 ## [0.3.0] - 2026-11-29
 
 ### Added
@@ -123,7 +142,8 @@ First public release.
 - Kali Linux support, including install instructions for every external tool.
 - Published on PyPI: `pipx install bearscan`.
 
-[Unreleased]: https://github.com/cristhianzl/bearscan/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/cristhianzl/bearscan/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/cristhianzl/bearscan/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/cristhianzl/bearscan/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/cristhianzl/bearscan/compare/v0.1.2...v0.2.0
 [0.1.2]: https://github.com/cristhianzl/bearscan/compare/v0.1.1...v0.1.2

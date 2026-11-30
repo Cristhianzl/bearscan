@@ -102,7 +102,8 @@ contains a string that looks like a real credential. Then add the rule to the ta
    result to a `Finding` with a severity, CWE, and OWASP 2025 category. Mask secrets before they reach
    a `Finding`.
 3. Raise `ToolError` when the tool fails and `ToolSkippedError` when it does not apply to the target.
-4. Register it in `adapters/registry.py`, and add an install recipe in `installer/recipes.py`.
+4. Register it in `adapters/registry.py`, and add an install recipe in `installer/recipes.py` (for a
+   GitHub release binary, also its asset and checksum names in `installer/release.py`).
 5. Test the parser with real output captured from the tool (trimmed, with fake secrets), plus the
    success, failure, and skip paths.
 6. Document it in [docs/external-tools.md](docs/external-tools.md), including what it sends over the
