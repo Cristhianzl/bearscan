@@ -113,7 +113,12 @@ def _browser_plan(system: SystemInfo) -> InstallPlan:
         return InstallPlan(
             (package, InstallStep((BROWSER,), (*sudo, "apt-get", "install", "-y", "chromium"))), (), ()
         )
-    # Why: on Debian-based systems Playwright installs the libraries its Chromium needs (through sudo).
-    deps = ("--with-deps",) if system.platform.startswith("linux") and system.which("apt-get") else ()
-    download = InstallStep((BROWSER,), (system.python, "-m", "playwright", "install", *deps, "chromium"))
+    if system.platform.startswith("linux") and system.which("apt-get"):
+        # Why: Playwright's own driver needs libatomic, which minimal Debian and Ubuntu images lack, and
+        # --with-deps then installs the libraries its Chromium needs.
+        sudo = () if system.is_root else ("sudo",)
+        driver = InstallStep((BROWSER,), (*sudo, "apt-get", "install", "-y", "libatomic1"))
+        chromium = (system.python, "-m", "playwright", "install", "--with-deps", "chromium")
+        return InstallPlan((package, driver, InstallStep((BROWSER,), chromium)), (), ())
+    download = InstallStep((BROWSER,), (system.python, "-m", "playwright", "install", "chromium"))
     return InstallPlan((package, download), (), ())

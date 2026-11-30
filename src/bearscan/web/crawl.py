@@ -58,38 +58,58 @@ def crawl_with_browser(target: str, max_pages: int) -> CrawlResult | str:
         from playwright.sync_api import sync_playwright
     except ImportError:
         return NO_BROWSER_NOTE
+    try:
+        playwright = sync_playwright().start()
+    except Exception as exc:
+        # Why: Playwright raises a bare Exception when its Node driver cannot start (a missing library).
+        return (
+            f"The Playwright driver could not start ({_first_line(exc)}), so pages were read as plain HTML."
+        )
+    try:
+        browser = _launch(playwright)
+    except PlaywrightError as exc:
+        playwright.stop()
+        return f"Chromium could not start ({_first_line(exc)}), so pages were read as plain HTML."
+    try:
+        return _browse(browser, target, max_pages)
+    finally:
+        browser.close()
+        playwright.stop()
+
+
+def _browse(browser: "Browser", target: str, max_pages: int) -> CrawlResult:
+    from playwright.sync_api import Error as PlaywrightError
+
     pages: list[Snapshot] = []
     apis: list[Snapshot] = []
     notes: list[str] = []
-    with sync_playwright() as playwright:
+    page = browser.new_context(ignore_https_errors=True, user_agent=USER_AGENT).new_page()
+    captured: list[Response] = []
+    page.on("response", lambda response: captured.append(response))
+    queue, seen = [normalize(target)], set[str]()
+    while queue and len(seen) < max_pages:
+        url = queue.pop(0)
+        if url in seen:
+            continue
+        seen.add(url)
+        captured.clear()
         try:
-            browser = _launch(playwright)
-        except PlaywrightError as exc:
-            return f"Chromium could not start ({str(exc).splitlines()[0]}), so pages were read as plain HTML."
-        page = browser.new_context(ignore_https_errors=True, user_agent=USER_AGENT).new_page()
-        captured: list[Response] = []
-        page.on("response", lambda response: captured.append(response))
-        queue, seen = [normalize(target)], set[str]()
-        while queue and len(seen) < max_pages:
-            url = queue.pop(0)
-            if url in seen:
-                continue
-            seen.add(url)
-            captured.clear()
-            try:
-                page.goto(url, wait_until="networkidle", timeout=NAVIGATION_TIMEOUT_MS)
-            except PlaywrightError:
-                notes.append(f"Could not load {url} in the browser.")
-                continue
-            for snapshot in (_snapshot(response, target) for response in list(captured)):
-                if snapshot is not None:
-                    (pages if snapshot.kind == "document" else apis).append(snapshot)
-            links = page.eval_on_selector_all("a[href]", "elements => elements.map(e => e.href)")
-            queue.extend(
-                normalize(link) for link in links if same_origin(link, target) and normalize(link) not in seen
-            )
-        browser.close()
+            page.goto(url, wait_until="networkidle", timeout=NAVIGATION_TIMEOUT_MS)
+        except PlaywrightError:
+            notes.append(f"Could not load {url} in the browser.")
+            continue
+        for snapshot in (_snapshot(response, target) for response in list(captured)):
+            if snapshot is not None:
+                (pages if snapshot.kind == "document" else apis).append(snapshot)
+        links = page.eval_on_selector_all("a[href]", "elements => elements.map(e => e.href)")
+        queue.extend(
+            normalize(link) for link in links if same_origin(link, target) and normalize(link) not in seen
+        )
     return CrawlResult(tuple(pages), tuple(apis), "browser", tuple(notes))
+
+
+def _first_line(exc: BaseException) -> str:
+    return (str(exc).splitlines() or [type(exc).__name__])[0]
 
 
 def crawl_html(target: str, max_pages: int, client: httpx.Client) -> CrawlResult:

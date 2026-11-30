@@ -12,7 +12,7 @@ class Recipe:
 
 
 RECIPES = (
-    Recipe("gitleaks", brew="gitleaks", apt="gitleaks"),
+    Recipe("gitleaks", brew="gitleaks", release_binary=True),
     Recipe("trufflehog", brew="trufflehog", apt="trufflehog", release_binary=True),
     Recipe("semgrep", brew="semgrep", pipx="semgrep"),
     Recipe("osv-scanner", brew="osv-scanner", release_binary=True),

@@ -28,8 +28,15 @@ class GithubRelease:
     arches: Mapping[str, str]
 
 
-# Why: Debian and Ubuntu do not package these, and each project signs its builds with a checksums file.
+# Why: Debian and Ubuntu lack these or ship versions too old (gitleaks before 8.19 has no `git` command);
+# each project publishes a checksums file for its builds.
 RELEASES = {
+    "gitleaks": GithubRelease(
+        "gitleaks/gitleaks",
+        "gitleaks_{version}_linux_{arch}.tar.gz",
+        "gitleaks_{version}_checksums.txt",
+        {"amd64": "x64", "arm64": "arm64"},
+    ),
     "trufflehog": GithubRelease(
         "trufflesecurity/trufflehog",
         "trufflehog_{version}_linux_{arch}.tar.gz",

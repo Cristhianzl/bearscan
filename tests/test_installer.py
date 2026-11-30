@@ -56,7 +56,6 @@ def test_should_use_apt_pipx_and_release_binary_when_on_kali() -> None:
         "apt-get",
         "install",
         "-y",
-        "gitleaks",
         "trufflehog",
         "trivy",
         "testssl.sh",
@@ -64,19 +63,19 @@ def test_should_use_apt_pipx_and_release_binary_when_on_kali() -> None:
         "whatweb",
         "nuclei",
     )
-    assert commands[2] == ("pipx", "install", "semgrep")
-    assert plan.steps[3].download
+    assert ("pipx", "install", "semgrep") in commands
+    assert {step.tools[0] for step in plan.steps if step.download} == {"gitleaks", "osv-scanner"}
     assert plan.manual == ()
 
 
 def test_should_skip_sudo_and_list_unpackaged_tools_when_root_on_plain_debian() -> None:
     plan = build_plan(system("linux", {"apt-get", "uv"}, apt={"gitleaks", "sslscan"}, root=True))
 
-    assert plan.steps[1].argv == ("apt-get", "install", "-y", "gitleaks", "sslscan")
+    assert plan.steps[1].argv == ("apt-get", "install", "-y", "sslscan")
     assert ("uv", "tool", "install", "semgrep") in [step.argv for step in plan.steps]
     assert set(plan.manual) == {"testssl.sh", "whatweb"}
     downloads = {step.tools[0] for step in plan.steps if step.download}
-    assert downloads == {"trufflehog", "osv-scanner", "trivy", "nuclei"}
+    assert downloads == {"gitleaks", "trufflehog", "osv-scanner", "trivy", "nuclei"}
 
 
 def test_should_plan_nothing_when_every_tool_is_installed() -> None:
@@ -265,3 +264,17 @@ def test_should_leave_formulas_homebrew_lacks_out_of_the_brew_command() -> None:
 
     assert "trivy" not in plan.steps[0].argv
     assert plan.manual == ("trivy", "nuclei")
+
+
+def test_should_add_libatomic_before_playwright_chromium_on_ubuntu() -> None:
+    ubuntu = replace(
+        system("linux", {"apt-get"}, root=True), browser_ready=False, install_method="pipx", python="/py"
+    )
+
+    browser_steps = [step.argv for step in build_plan(ubuntu).steps if step.tools == ("playwright",)]
+
+    assert browser_steps == [
+        ("pipx", "inject", "bearscan", "playwright"),
+        ("apt-get", "install", "-y", "libatomic1"),
+        ("/py", "-m", "playwright", "install", "--with-deps", "chromium"),
+    ]

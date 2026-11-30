@@ -185,3 +185,23 @@ def test_should_fall_back_to_system_chromium_when_playwright_has_no_browser(
 
     assert browser == "browser:/usr/bin/chromium"
     assert playwright.chromium.paths == [None, "/usr/bin/chromium"]
+
+
+def test_should_fall_back_to_html_when_the_playwright_driver_cannot_start(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    pytest.importorskip("playwright")
+    from bearscan.web import crawl
+
+    class BrokenDriver:
+        def start(self) -> None:
+            raise Exception("Connection closed while reading from the driver")
+
+    monkeypatch.setattr("playwright.sync_api.sync_playwright", lambda: BrokenDriver())
+
+    result = crawl.crawl_with_browser("http://127.0.0.1:9/", 1)
+
+    assert result == (
+        "The Playwright driver could not start (Connection closed while reading from the driver), "
+        "so pages were read as plain HTML."
+    )
