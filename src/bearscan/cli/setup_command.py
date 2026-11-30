@@ -12,9 +12,11 @@ from rich.text import Text
 
 from bearscan.adapters.execution import install_hint
 from bearscan.core.process import run_interactive
-from bearscan.installer.osv import InstallError, install_osv_scanner
+from bearscan.installer.download import InstallError
 from bearscan.installer.plan import SPECS, InstallPlan, InstallStep, build_plan
+from bearscan.installer.release import install_release_binary
 from bearscan.installer.system import current_system
+from bearscan.installer.whatweb import default_home, install_whatweb
 from bearscan.report.theme import THEME
 
 LOCAL_BIN = Path.home() / ".local" / "bin"
@@ -57,9 +59,12 @@ def build_plan_table(plan: InstallPlan) -> Table:
 
 def _execute(console: Console, step: InstallStep) -> bool:
     console.print(Text(f"> {step.summary}", style="heading"))
-    if step.download:
+    if step.download or step.ruby_source:
         try:
-            target = install_osv_scanner(LOCAL_BIN, platform.machine())
+            if step.download:
+                target = install_release_binary(step.tools[0], LOCAL_BIN, platform.machine())
+            else:
+                target = install_whatweb(LOCAL_BIN, default_home())
         except InstallError as exc:
             console.print(Text(str(exc), style="warn"))
             return False
@@ -80,7 +85,8 @@ def _report(console: Console, failed: list[InstallStep]) -> None:
     else:
         console.print(Text("All supported tools are installed. Run `bearscan scan` to use them.", style="ok"))
     on_path = str(LOCAL_BIN) in os.environ.get("PATH", "").split(os.pathsep)
-    if not on_path and (LOCAL_BIN / "osv-scanner").exists():
+    installed_here = ("osv-scanner", "whatweb", "trufflehog", "trivy", "nuclei")
+    if not on_path and any((LOCAL_BIN / name).exists() for name in installed_here):
         console.print(Text(f"Add {LOCAL_BIN} to PATH (for example with `pipx ensurepath`).", style="warn"))
     if failed:
         raise typer.Exit(code=1)

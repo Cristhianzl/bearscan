@@ -19,8 +19,9 @@ def detect_install_method(prefix: str = sys.prefix) -> InstallMethod:
 def upgrade_command(method: InstallMethod, with_browser: bool = False) -> tuple[str, ...]:
     if method == "uv":
         # Why: `uv tool upgrade` keeps an exact pin such as bearscan==0.1.2; installing @latest replaces it.
+        # PyPI lets indexes be cached for minutes, so without a refresh uv can reinstall the old release.
         requirement = "bearscan[browser]@latest" if with_browser else "bearscan@latest"
-        return ("uv", "tool", "install", "--force", requirement)
+        return ("uv", "tool", "install", "--force", "--refresh-package", "bearscan", requirement)
     if method == "pipx":
         return ("pipx", "upgrade", "bearscan")
     return (sys.executable, "-m", "pip", "install", "--upgrade", "bearscan")

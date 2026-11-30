@@ -8,16 +8,17 @@ class Recipe:
     apt: str | None = None
     pipx: str | None = None
     release_binary: bool = False
+    ruby_source: bool = False
 
 
 RECIPES = (
     Recipe("gitleaks", brew="gitleaks", apt="gitleaks"),
-    Recipe("trufflehog", brew="trufflehog", apt="trufflehog"),
+    Recipe("trufflehog", brew="trufflehog", apt="trufflehog", release_binary=True),
     Recipe("semgrep", brew="semgrep", pipx="semgrep"),
     Recipe("osv-scanner", brew="osv-scanner", release_binary=True),
-    Recipe("trivy", brew="trivy", apt="trivy"),
+    Recipe("trivy", brew="trivy", apt="trivy", release_binary=True),
     Recipe("testssl.sh", brew="testssl", apt="testssl.sh"),
     Recipe("sslscan", brew="sslscan", apt="sslscan"),
-    Recipe("whatweb", brew="whatweb", apt="whatweb"),
-    Recipe("nuclei", brew="nuclei", apt="nuclei"),
+    Recipe("whatweb", apt="whatweb", ruby_source=True),
+    Recipe("nuclei", brew="nuclei", apt="nuclei", release_binary=True),
 )

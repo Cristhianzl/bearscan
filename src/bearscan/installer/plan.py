@@ -17,6 +17,7 @@ class SystemInfo:
     which: Callable[[str], str | None]
     is_root: bool
     apt_has: Callable[[str], bool]
+    brew_has: Callable[[str], bool] = lambda _: True
     browser_ready: bool = True
     install_method: InstallMethod = "pip"
     python: str = sys.executable
@@ -27,9 +28,12 @@ class InstallStep:
     tools: tuple[str, ...]
     argv: tuple[str, ...] = ()
     download: bool = False
+    ruby_source: bool = False
 
     @property
     def summary(self) -> str:
+        if self.ruby_source:
+            return "build WhatWeb from its pinned release with Homebrew Ruby"
         return "download the release binary and verify its SHA-256" if self.download else " ".join(self.argv)
 
 
@@ -52,12 +56,21 @@ def _tools_plan(missing: Sequence[Recipe], installed: tuple[str, ...], system: S
     if not missing:
         return InstallPlan((), installed, ())
     if system.platform == "darwin" and system.which("brew"):
-        formulas = tuple(recipe.brew for recipe in missing if recipe.brew)
-        step = InstallStep(tuple(recipe.tool for recipe in missing), ("brew", "install", *formulas))
-        return InstallPlan((step,), installed, ())
+        return _homebrew_plan(missing, installed, system)
     if system.platform.startswith("linux") and system.which("apt-get"):
         return _debian_plan(missing, installed, system)
     return InstallPlan((), installed, tuple(recipe.tool for recipe in missing))
+
+
+def _homebrew_plan(missing: Sequence[Recipe], installed: tuple[str, ...], system: SystemInfo) -> InstallPlan:
+    # Why: one unknown formula makes `brew install` abort every other formula in the same command.
+    brewed = [recipe for recipe in missing if recipe.brew and system.brew_has(recipe.brew)]
+    built = [recipe for recipe in missing if recipe not in brewed and recipe.ruby_source]
+    formulas = tuple(recipe.brew for recipe in brewed if recipe.brew) + (("ruby",) if built else ())
+    steps = [InstallStep(tuple(r.tool for r in brewed), ("brew", "install", *formulas))] if formulas else []
+    steps += [InstallStep((recipe.tool,), ruby_source=True) for recipe in built]
+    manual = tuple(recipe.tool for recipe in missing if recipe not in brewed and recipe not in built)
+    return InstallPlan(tuple(steps), installed, manual)
 
 
 def _debian_plan(missing: Sequence[Recipe], installed: tuple[str, ...], system: SystemInfo) -> InstallPlan:
@@ -100,5 +113,7 @@ def _browser_plan(system: SystemInfo) -> InstallPlan:
         return InstallPlan(
             (package, InstallStep((BROWSER,), (*sudo, "apt-get", "install", "-y", "chromium"))), (), ()
         )
-    download = InstallStep((BROWSER,), (system.python, "-m", "playwright", "install", "chromium"))
+    # Why: on Debian-based systems Playwright installs the libraries its Chromium needs (through sudo).
+    deps = ("--with-deps",) if system.platform.startswith("linux") and system.which("apt-get") else ()
+    download = InstallStep((BROWSER,), (system.python, "-m", "playwright", "install", *deps, "chromium"))
     return InstallPlan((package, download), (), ())

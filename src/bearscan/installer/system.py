@@ -16,6 +16,7 @@ def current_system() -> SystemInfo:
         which=shutil.which,
         is_root=is_root,
         apt_has=apt_has,
+        brew_has=brew_has,
         browser_ready=browser_installed(),
         install_method=detect_install_method(),
     )
@@ -32,3 +33,19 @@ def apt_has(package: str) -> bool:
     except (OSError, subprocess.TimeoutExpired):
         return False
     return completed.returncode == 0 and bool(completed.stdout.strip())
+
+
+def brew_has(formula: str) -> bool:
+    brew = shutil.which("brew")
+    if brew is None:
+        return False
+    try:
+        completed = subprocess.run(  # noqa: S603
+            [brew, "info", "--json=v2", "--formula", formula],
+            capture_output=True,
+            check=False,
+            timeout=APT_TIMEOUT_S,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return completed.returncode == 0

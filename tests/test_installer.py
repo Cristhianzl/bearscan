@@ -9,7 +9,8 @@ from typer.testing import CliRunner
 
 from bearscan import __version__
 from bearscan.cli.app import app
-from bearscan.installer.osv import InstallError, expected_sha256, install_osv_scanner
+from bearscan.installer.download import InstallError, expected_sha256
+from bearscan.installer.osv import install_osv_scanner
 from bearscan.installer.plan import SystemInfo, build_plan
 from bearscan.installer.self_install import detect_install_method
 from bearscan.installer.versions import is_newer, latest_version
@@ -27,8 +28,8 @@ def system(platform: str, present: set[str], apt: set[str] | None = None, root: 
 def test_should_plan_one_brew_install_for_missing_tools_when_on_macos() -> None:
     plan = build_plan(system("darwin", {"brew", "gitleaks", "semgrep"}))
 
-    [step] = plan.steps
-    assert step.argv == (
+    brew, whatweb = plan.steps
+    assert brew.argv == (
         "brew",
         "install",
         "trufflehog",
@@ -36,9 +37,10 @@ def test_should_plan_one_brew_install_for_missing_tools_when_on_macos() -> None:
         "trivy",
         "testssl",
         "sslscan",
-        "whatweb",
         "nuclei",
+        "ruby",
     )
+    assert (whatweb.tools, whatweb.ruby_source) == (("whatweb",), True)
     assert plan.installed == ("gitleaks", "semgrep", "playwright")
 
 
@@ -72,7 +74,9 @@ def test_should_skip_sudo_and_list_unpackaged_tools_when_root_on_plain_debian() 
 
     assert plan.steps[1].argv == ("apt-get", "install", "-y", "gitleaks", "sslscan")
     assert ("uv", "tool", "install", "semgrep") in [step.argv for step in plan.steps]
-    assert set(plan.manual) == {"trufflehog", "trivy", "testssl.sh", "whatweb", "nuclei"}
+    assert set(plan.manual) == {"testssl.sh", "whatweb"}
+    downloads = {step.tools[0] for step in plan.steps if step.download}
+    assert downloads == {"trufflehog", "osv-scanner", "trivy", "nuclei"}
 
 
 def test_should_plan_nothing_when_every_tool_is_installed() -> None:
@@ -135,9 +139,10 @@ def test_should_show_plan_without_installing_when_dry_run(monkeypatch: pytest.Mo
 
     assert result.exit_code == 0, result.output
     assert (
-        "brew install gitleaks trufflehog semgrep osv-scanner trivy testssl sslscan whatweb nuclei"
+        "brew install gitleaks trufflehog semgrep osv-scanner trivy testssl sslscan nuclei ruby"
         in result.stdout
     )
+    assert "build WhatWeb from its pinned release with Homebrew Ruby" in result.stdout
     assert calls == []
 
 
@@ -211,8 +216,8 @@ def test_should_upgrade_with_the_installing_tool_when_a_newer_release_exists(
     result = CliRunner().invoke(app, ["update"], env={"COLUMNS": "200", "NO_COLOR": "1"})
 
     assert result.exit_code == 0, result.output
-    assert calls[0][:4] == ["/usr/bin/uv", "tool", "install", "--force"]
-    assert calls[0][4] in ("bearscan@latest", "bearscan[browser]@latest")
+    assert calls[0][:6] == ["/usr/bin/uv", "tool", "install", "--force", "--refresh-package", "bearscan"]
+    assert calls[0][6] in ("bearscan@latest", "bearscan[browser]@latest")
     assert "Updated to bearscan 99.0.0" in result.stdout
 
 
@@ -251,3 +256,12 @@ def test_should_fail_when_the_upgrade_left_the_old_version_installed(monkeypatch
 
     assert result.exit_code == 1
     assert "still installed" in result.stdout
+
+
+def test_should_leave_formulas_homebrew_lacks_out_of_the_brew_command() -> None:
+    mac = replace(system("darwin", {"brew"}), brew_has=lambda formula: formula not in {"trivy", "nuclei"})
+
+    plan = build_plan(mac)
+
+    assert "trivy" not in plan.steps[0].argv
+    assert plan.manual == ("trivy", "nuclei")
