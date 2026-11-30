@@ -1,9 +1,8 @@
 # Deep analysis
 
 Rules and scanners look at one line at a time. The weaknesses that hurt web applications most often live
-across files: a route that forgets the ownership check its siblings have, a helper that trusts a
-client-controlled header, a webhook that is open unless a variable is set, a removal that the next request
-silently undoes. Deep analysis has the LLM reviewer read the code of every route the way a security
+across files: a route that forgets the ownership check its siblings have, a query built from a request field
+three calls deep, an admin action guarded only in the frontend, a discount the server never validates. Deep analysis has the LLM reviewer read the code of every route the way a security
 engineer would, following each handler into the functions it calls and the guards it depends on.
 
 It is on by default for `bearscan scan` (path scans with a reviewer), including `bearscan scan --docker`.
@@ -71,8 +70,8 @@ the same merging, file roles, and `.bearscanignore` as everything else, and the 
 
 `--deep-budget` (default 20, up to 500) caps the triage calls (about one per 300 routes) plus the review
 units. A unit may add one follow-up call when the reviewer asks for more files, so the actual number of
-calls can be higher; the `deep-analysis` tool status shows it. A note says how many units were left out. On a real FastAPI application with 593 routes, the default budget mapped 600 routes,
-reviewed 18 units in about two minutes, and Claude Code reported $2.87. Raise the budget to cover more of a
+calls can be higher; the `deep-analysis` tool status shows it. A note says how many units were left out. On a production FastAPI application with about 600 routes, the default budget reviewed
+18 units in about two minutes, and Claude Code reported about $3. Raise the budget to cover more of a
 large application; the most likely problems are reviewed first.
 
 ## What it is not
