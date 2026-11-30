@@ -18,6 +18,7 @@ Choose one with `--llm` or `BEARSCAN_LLM_PROVIDER`.
 | `claude-code` (default) | your Claude Code default | your Claude subscription or API key | `claude` on `PATH`, signed in once |
 | `codex` | your Codex default | your ChatGPT plan or OpenAI API key | `codex` on `PATH`, `codex login` once |
 | `ollama` | `qwen2.5-coder` | your machine | `ollama serve` and `ollama pull <model>` |
+| `llama` | `qwen-coder` (local GGUF) | your machine | `llama-server` running, e.g. via `bearscan model serve` |
 | `litellm` | none, `--model` required | any OpenAI-compatible endpoint | a LiteLLM proxy or compatible server |
 
 ### Claude Code
@@ -55,6 +56,31 @@ does not report a cost, so the summary shows none.
 bearscan calls `POST <base-url>/api/chat` with the review JSON schema as `format`, temperature `0`, and
 streaming off. The default base URL is `http://localhost:11434`. Larger coding models give better verdicts;
 `qwen2.5-coder:14b` or bigger is a good start.
+
+### Local GGUF (llama.cpp)
+
+`--llm llama` sends the review to a local [llama.cpp](https://github.com/ggml-org/llama.cpp) server over its
+OpenAI-compatible API (`POST <base-url>/chat/completions`, default `http://localhost:8080/v1`). The code
+never leaves your machine and there is no API cost. It is fully optional: without a server running the review
+is skipped with a warning and the deterministic scan results are kept.
+
+bearscan ships a small catalog of GGUF models and can download and serve one for you with llama.cpp's own
+`-hf` cache:
+
+```text
+bearscan model list                       # see the catalog
+bearscan model serve                      # download (first run) + serve the default coder on :8080
+bearscan scan --path . --llm llama        # in another terminal
+```
+
+| Alias | Model | Size | Notes |
+|---|---|---|---|
+| `qwen-coder` (default) | `unsloth/Qwen2.5-Coder-14B-Instruct-GGUF:Q4_K_M` | ~9 GB | Mainstream coder, recommended. |
+| `cyber-tiel` | `peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF-MTP:UD-Q4_K_M` | ~22 GB | Security coder. **Uncensored/abliterated build — opt-in** (`--model cyber-tiel`); only run it on code you own. |
+
+You can also point `--llm llama` at any `llama-server` you started yourself, or at another port with
+`--llm-base-url http://localhost:<port>/v1`. See the [local model guide](local-model.md) for hardware and
+quant notes.
 
 ### LiteLLM and OpenAI-compatible endpoints
 

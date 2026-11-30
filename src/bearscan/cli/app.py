@@ -10,6 +10,7 @@ from bearscan.agents.reviewer import DEFAULT_MAX_FINDINGS
 from bearscan.analysis.deep import DEFAULT_BUDGET as DEFAULT_DEEP_BUDGET
 from bearscan.cli.audits import ScanRequest, audit_path, audit_url, exit_with_usage_error
 from bearscan.cli.ignore_command import ignore
+from bearscan.cli.model_command import model_app
 from bearscan.cli.report_command import report
 from bearscan.cli.setup_command import setup
 from bearscan.cli.update_command import update
@@ -149,6 +150,7 @@ app.command()(setup)
 app.command()(ignore)
 app.command()(report)
 app.command()(update)
+app.add_typer(model_app, name="model")
 
 
 def main() -> None:

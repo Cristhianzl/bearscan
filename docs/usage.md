@@ -6,6 +6,7 @@ bearscan setup [--dry-run] [--yes]
 bearscan ignore [FINGERPRINT...] [--dismissed] [--path DIR] [--reason TEXT] [--yes]
 bearscan report --pdf FILE [--path DIR | --url URL | --run ID]
 bearscan update [--check]
+bearscan model (list | serve [--model ALIAS] [--port N])
 ```
 
 | Command | What it does |
@@ -15,6 +16,7 @@ bearscan update [--check]
 | `ignore` | Records accepted findings in `.bearscanignore` so later runs suppress them; see [Cutting noise](#cutting-noise). |
 | `report` | Turns a saved run into an executive PDF; see [PDF report](#pdf-report). |
 | `update` | Upgrades bearscan with the tool that installed it; see [Updating](#updating). |
+| `model` | Lists and serves a local GGUF reviewer (llama.cpp) for `--llm llama`; see [Local model](local-model.md). |
 
 Choose one scan target:
 
@@ -46,6 +48,10 @@ bearscan scan --path ./my-repo --llm codex
 bearscan scan --path ./my-repo --llm ollama --model qwen2.5-coder:14b
 bearscan scan --path ./my-repo --llm litellm --model ollama/llama3.1 --llm-base-url http://localhost:4000/v1
 
+# Fully offline triage with a local GGUF model (llama.cpp): serve once, then scan
+bearscan model serve                                   # terminal 1: download (first run) + serve
+bearscan scan --path ./my-repo --llm llama             # terminal 2
+
 # Machine-readable output (the report goes to stderr, JSON to stdout)
 bearscan scan --path ./my-repo --json > run.json
 
@@ -70,9 +76,9 @@ bearscan report --pdf bearscan-report.pdf
 | `--path DIR` | current directory | Local repository to audit. Must be an existing directory. |
 | `--url URL` | | `http://` or `https://` URL to check instead of a repository. Embedded credentials (`user:pass@`) are refused. |
 | `--review / --no-review` | `--review` | Let an LLM triage the findings. Applies to `--path` only. |
-| `--llm NAME` | `claude-code` | Reviewer backend: `claude-code`, `codex`, `ollama`, or `litellm`. |
+| `--llm NAME` | `claude-code` | Reviewer backend: `claude-code`, `codex`, `ollama`, `llama` (local GGUF via llama.cpp), or `litellm`. |
 | `--model NAME` | backend default | Model passed to the backend. Required for `litellm`. |
-| `--llm-base-url URL` | backend default | Endpoint for `ollama` (`http://localhost:11434`) or `litellm` (`http://localhost:4000/v1`). |
+| `--llm-base-url URL` | backend default | Endpoint for `ollama` (`http://localhost:11434`), `llama` (`http://localhost:8080/v1`), or `litellm` (`http://localhost:4000/v1`). |
 | `--max-review N` | `60` | Most findings sent to the reviewer, from 1 to 500. The rest stay unreviewed. |
 | `--deep / --no-deep` | `--deep` | [Deep analysis](deep-analysis.md): map every route and its guards, then have the reviewer read the riskiest routes with the code they call. Needs `--review`; path scans only. |
 | `--deep-budget N` | `20` | Most triage calls plus review units for deep analysis, from 1 to 500. A unit may add one follow-up call. |

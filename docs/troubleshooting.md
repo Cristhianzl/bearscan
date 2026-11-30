@@ -21,6 +21,14 @@ Start the server with `ollama serve` and pull the model you passed (by default
 LiteLLM routes by model name, so pass the name configured in your proxy, for example
 `--model ollama/llama3.1`.
 
+**`Review skipped: llama.cpp is not reachable ...` (with `--llm llama`)**
+Start a local server first with `bearscan model serve` (or your own `llama-server`), then scan in another
+terminal. See the [local model guide](local-model.md).
+
+**`llama.cpp returned HTTP 500: Compute error` (with `--llm llama`)**
+The GPU ran out of memory for the model. Serve it with a smaller physical batch (`bearscan model serve
+--ubatch 128`), a smaller `--ctx-size`, free memory by closing VMs and emulators, or pick a smaller quant.
+
 **Many findings show *not reviewed***
 Only `--max-review` findings (60 by default) are reviewed, in batches of 20. Raise the limit with
 `--max-review 200`. Dependency and URL findings are never reviewed.

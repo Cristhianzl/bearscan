@@ -131,6 +131,7 @@ bearscan scan                                      # scan the current directory,
 bearscan scan --path ./my-repo                     # scan another repository
 bearscan scan --llm codex                          # triage with Codex
 bearscan scan --llm ollama                         # triage with a local model
+bearscan scan --llm llama                           # triage fully offline with a local GGUF (bearscan model serve)
 bearscan scan --deep-budget 60                     # deep analysis over more of a large application
 bearscan scan --no-review                          # deterministic checks only
 bearscan scan --json > run.json                    # machine-readable output
@@ -147,7 +148,7 @@ bearscan update                                    # upgrade bearscan
 |---|---|
 | `--path DIR` / `--url URL` | What to scan: a repository (default: the current directory) or a URL. |
 | `--review / --no-review` | Triage findings with an LLM (default: on). |
-| `--llm` | `claude-code` (default), `codex`, `ollama`, or `litellm`. |
+| `--llm` | `claude-code` (default), `codex`, `ollama`, `llama` (local GGUF), or `litellm`. |
 | `--model`, `--llm-base-url` | Model and endpoint for the reviewer. |
 | `--max-review N` | Most findings sent to the reviewer (default: 60). |
 | `--deep/--no-deep`, `--deep-budget N` | Deep analysis of routes and auth code (default: on, 20 units). |
@@ -197,6 +198,7 @@ the exact line it is about, or bearscan discards it. See the [architecture](http
 | `claude-code` | your Claude Code login | Headless, no tools, restricted mode, empty working directory |
 | `codex` | your Codex login | `codex exec` in a read-only sandbox, shell and web search off |
 | `ollama` | your machine | Local API with a JSON schema, temperature 0 |
+| `llama` | your machine (llama.cpp) | Local OpenAI-compatible server; `bearscan model serve` downloads and runs a GGUF |
 | `litellm` | any OpenAI-compatible endpoint | Chat completions with a JSON schema |
 
 Only the flagged line and two lines of context on each side are sent, with secrets masked and repository

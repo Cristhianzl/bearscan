@@ -5,7 +5,17 @@ All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.5.0] - 2026-11-30
+
+### Added
+
+- Local GGUF reviewer backend `--llm llama`, which triages findings with a local
+  [llama.cpp](https://github.com/ggml-org/llama.cpp) server over its OpenAI-compatible API (default
+  `http://localhost:8080/v1`). The code never leaves the machine and there is no API cost. It is fully
+  optional: without a server running, the review is skipped and the deterministic scan is unchanged.
+- `bearscan model` command: `model list` shows the bundled GGUF catalog, and `model serve` downloads (via
+  llama.cpp's `-hf` cache) and serves a model. The recommended default is a mainstream coder
+  (`qwen-coder`); the security-focused `cyber-tiel` is an opt-in, uncensored/abliterated build.
 
 ## [0.4.0] - 2026-11-30
 
