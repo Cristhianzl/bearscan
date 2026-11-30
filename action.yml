@@ -1,0 +1,52 @@
+name: bearscan
+description: Audit a repository or an environment you own with bearscan and write SARIF for code scanning.
+author: Cristhianzl
+branding:
+  icon: shield
+  color: blue
+
+inputs:
+  path:
+    description: Directory to scan, relative to the workspace. SARIF locations are relative to it. Ignored when url is set.
+    required: false
+    default: "."
+  url:
+    description: URL of an environment you own to scan instead of the repository.
+    required: false
+    default: ""
+  fail-on:
+    description: Fail the step when an open finding at or above this severity remains (critical, high, medium, low, info). Empty never fails.
+    required: false
+    default: high
+  sarif:
+    description: Where to write the SARIF report, relative to the workspace.
+    required: false
+    default: bearscan.sarif
+  image:
+    description: Container image to run.
+    required: false
+    default: ghcr.io/cristhianzl/bearscan
+  version:
+    description: Image tag. Empty uses the action's release tag (v0.3.0 runs image 0.3.0), or latest for branches.
+    required: false
+    default: ""
+
+outputs:
+  sarif:
+    description: Path of the SARIF report, relative to the workspace.
+    value: ${{ steps.scan.outputs.sarif }}
+
+runs:
+  using: composite
+  steps:
+    - id: scan
+      shell: bash
+      env:
+        INPUT_PATH: ${{ inputs.path }}
+        INPUT_URL: ${{ inputs.url }}
+        INPUT_FAIL_ON: ${{ inputs.fail-on }}
+        INPUT_SARIF: ${{ inputs.sarif }}
+        INPUT_IMAGE: ${{ inputs.image }}
+        INPUT_VERSION: ${{ inputs.version }}
+        ACTION_REF: ${{ github.action_ref }}
+      run: bash "${GITHUB_ACTION_PATH}/scripts/action-scan.sh"

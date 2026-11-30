@@ -10,6 +10,8 @@ on:
       - "pyproject.toml"
       - "uv.lock"
       - "tests/e2e/**"
+      - "action.yml"
+      - "scripts/action-scan.sh"
       - ".github/workflows/docker.yml"
   pull_request:
     paths:
@@ -19,6 +21,8 @@ on:
       - "pyproject.toml"
       - "uv.lock"
       - "tests/e2e/**"
+      - "action.yml"
+      - "scripts/action-scan.sh"
       - ".github/workflows/docker.yml"
   schedule:
     - cron: "0 7 * * 1"
@@ -48,3 +52,39 @@ jobs:
           tags: bearscan:e2e
       - name: Run every tool against real inputs
         run: tests/e2e/kali_smoke.sh bearscan:e2e
+      - name: Start the insecure fixture site
+        run: nohup python3 tests/e2e/fixture_site.py 8088 > /dev/null 2>&1 &
+      - name: Scan a URL with the action
+        id: url-scan
+        continue-on-error: true
+        uses: ./
+        with:
+          url: http://localhost:8088/
+          image: bearscan
+          version: e2e
+          fail-on: high
+          sarif: url.sarif
+      - name: Scan a directory with the action
+        id: path-scan
+        uses: ./
+        with:
+          path: tests/e2e
+          image: bearscan
+          version: e2e
+          fail-on: ""
+          sarif: path.sarif
+      - name: Check the action results
+        env:
+          URL_OUTCOME: ${{ steps.url-scan.outcome }}
+          URL_SARIF: ${{ steps.url-scan.outputs.sarif }}
+          PATH_SARIF: ${{ steps.path-scan.outputs.sarif }}
+        run: |
+          test "$URL_OUTCOME" = failure
+          python3 - "$URL_SARIF" "$PATH_SARIF" <<'PY'
+          import json, sys
+          url, path = (json.load(open(name, encoding="utf-8")) for name in sys.argv[1:])
+          assert url["version"] == path["version"] == "2.1.0"
+          rules = {result["ruleId"] for result in url["runs"][0]["results"]}
+          assert any(rule.startswith("web.") for rule in rules), rules
+          print(f"url: {len(rules)} rules; path: {len(path['runs'][0]['results'])} results")
+          PY
