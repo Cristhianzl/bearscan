@@ -155,15 +155,17 @@ nuclei -u <url> -jsonl -silent -nc -duc -ni -o <private temp file>
        -tags exposure,misconfig,config,cors,cookie,disclosure,headers,ssl,tls
        -etags intrusive,dos,fuzz,bruteforce,brute-force,oast,cve,rce,lfi,rfi,traversal,sqli,xss,ssrf,
               ssti,xxe,injection,deserialization,auth-bypass,default-login
+       -tc "regex('^[^A-Z]*((GET|HEAD|OPTIONS)[^A-Z]*)+$', http_method)" -et http/exposures/tokens/
        -rl 20 -timeout 10
 ```
 
 Runs only read-only templates that look for exposed files and settings, such as `.env`, `.git/config`,
 backups, and debug pages. Exploit templates often carry exposure tags too, so every exploit class (CVE
 payloads, traversal, injection, default logins) is excluded by name, and interactsh out-of-band callbacks
-are off (`-ni`). Requests are capped at 20 per second. Results on the same URL are merged into one finding
-with the most severe template first; request and response bodies are never stored. If nuclei has no
-templates yet, bearscan runs `nuclei -update-templates` once and adds a note.
+are off (`-ni`). Only templates whose requests are all GET, HEAD, or OPTIONS run, and the ones that send a
+token they find to its provider are left out. Requests are capped at 20 per second. Results on the same URL
+are merged into one finding with the most severe template first; request and response bodies are never
+stored. If nuclei has no templates yet, bearscan runs `nuclei -update-templates` once and adds a note.
 
 ## Tool status in the report
 

@@ -29,6 +29,10 @@ EXCLUDED_TAGS = (
     "intrusive,dos,fuzz,bruteforce,brute-force,oast,cve,rce,lfi,rfi,traversal,sqli,xss,ssrf,ssti,xxe,"
     "injection,deserialization,auth-bypass,default-login"
 )
+# Why: some misconfiguration templates create accounts, log in, or delete records to prove their point.
+READ_ONLY_METHODS = "^[^A-Z]*((GET|HEAD|OPTIONS)[^A-Z]*)+$"
+# Why: these templates send any token they find to its provider to check that it works.
+VERIFYING_TEMPLATES = "http/exposures/tokens/"
 NO_TEMPLATES = "no templates provided"
 RATE_LIMIT = "20"
 SEVERITIES = {
@@ -60,6 +64,7 @@ def run_nuclei(context: ToolContext) -> ToolOutcome:
     report = context.workdir / REPORT_NAME
     args = ["-u", context.target, "-jsonl", "-silent", "-nc", "-duc", "-ni", "-o", str(report)]
     args += ["-severity", "low,medium,high,critical", "-tags", SAFE_TAGS, "-etags", EXCLUDED_TAGS]
+    args += ["-tc", f"regex('{READ_ONLY_METHODS}', http_method)", "-et", VERIFYING_TEMPLATES]
     args += ["-rl", RATE_LIMIT, "-timeout", "10"]
     completed = context.invoke(args)
     notes: tuple[str, ...] = ()

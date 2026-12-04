@@ -1,10 +1,12 @@
 import json
+import re
 import subprocess
 from pathlib import Path
 
+import pytest
 from support import ScriptedRunner, completed, tool_context
 
-from bearscan.adapters.nuclei import parse_nuclei_report, run_nuclei
+from bearscan.adapters.nuclei import READ_ONLY_METHODS, parse_nuclei_report, run_nuclei
 from bearscan.adapters.trivy import parse_trivy_report, run_trivy
 from bearscan.core.severity import Severity
 
@@ -131,6 +133,24 @@ def test_should_exclude_exploit_template_classes_from_nuclei(tmp_path: Path) -> 
     argv = runner.calls[0][0]
     excluded = set(argv[argv.index("-etags") + 1].split(","))
     assert {"cve", "rce", "lfi", "traversal", "sqli", "xss", "ssrf"} <= excluded
+
+
+def test_should_keep_nuclei_to_read_requests_on_the_target(tmp_path: Path) -> None:
+    runner = ScriptedRunner(lambda _: completed())
+
+    run_nuclei(tool_context("http://127.0.0.1:8088/", runner, tmp_path / "work"))
+
+    argv = runner.calls[0][0]
+    assert argv[argv.index("-tc") + 1] == f"regex('{READ_ONLY_METHODS}', http_method)"
+    assert argv[argv.index("-et") + 1] == "http/exposures/tokens/"
+
+
+@pytest.mark.parametrize(
+    ("methods", "allowed"),
+    [("[GET]", True), ("[GET HEAD]", True), ("[GET POST]", False), ("[DELETE]", False), ("[]", False)],
+)
+def test_should_accept_only_read_methods_when_choosing_nuclei_templates(methods: str, allowed: bool) -> None:
+    assert (re.search(READ_ONLY_METHODS, methods) is not None) is allowed
 
 
 def test_should_download_templates_once_when_nuclei_has_none(tmp_path: Path) -> None:
