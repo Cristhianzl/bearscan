@@ -24,6 +24,7 @@ class WebReport:
     findings: tuple[Finding, ...]
     notes: tuple[str, ...]
     browser: ToolStatus
+    pages: tuple[str, ...] = ()
 
 
 def run_web_checks(
@@ -41,7 +42,8 @@ def run_web_checks(
         client.close()
     findings = tuple(build_url_finding(location, issue) for location, issue in issues)
     summary = f"Mapped {len(result.pages)} pages and {len(result.apis)} API calls ({result.mode} crawl)."
-    return WebReport(findings, (*notes, *result.notes, summary), _browser_status(result))
+    pages = tuple(snapshot.url for snapshot in (*result.pages, *result.apis))
+    return WebReport(findings, (*notes, *result.notes, summary), _browser_status(result), pages)
 
 
 def _issues(

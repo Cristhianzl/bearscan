@@ -14,10 +14,12 @@ from bearscan.agents.orchestrator import (
     CallProfile,
     finish_code_run,
     local_profile,
+    run_agent_scan,
     run_code_audit,
     run_url_audit,
     suppress_findings,
 )
+from bearscan.agents.planner_worker import AgentLimits
 from bearscan.cli.observer import LineObserver, RichObserver, make_observer
 from bearscan.core.ignore import IGNORE_FILE
 from bearscan.core.run import ScanRun
@@ -38,6 +40,7 @@ class ScanRequest:
     ignore_file: Path | None = None
     verify_secrets: bool = False
     deep_budget: int = 0
+    agent: AgentLimits | None = None
 
 
 def audit_path(console: Console, root: Path, request: ScanRequest) -> ScanRun:
@@ -64,8 +67,11 @@ def audit_url(console: Console, url: str, request: ScanRequest) -> ScanRun:
     except ValueError as exc:
         exit_with_usage_error(console, str(exc))
     console.print(Text("Only check URLs you own or are authorized to test.", style="muted"))
+    planner = _provider(console, request.provider) if request.agent else None
     observer = make_observer(console)
     try:
+        if request.agent and planner:
+            return run_agent_scan(target, planner, observer, request.agent, ignore_file=request.ignore_file)
         if not request.use_docker:
             return run_url_audit(target, observer, Toolbox(), request.ignore_file)
         run = _container_run(console, observer, request, url=target)

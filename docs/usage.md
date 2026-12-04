@@ -64,6 +64,9 @@ bearscan scan --no-review --sarif bearscan.sarif --fail-on high
 # Staging: browser crawl, headers, cookies, CORS, API data exposure, TLS, and exposed files
 bearscan scan --url https://staging.example.com
 
+# Same, then let the LLM choose more checks for the pages it found
+bearscan scan --url https://staging.example.com --agent planner-worker
+
 # Run every tool inside the official Kali image; the review still runs on your machine
 bearscan scan --docker
 
@@ -86,6 +89,9 @@ bearscan report --pdf bearscan-report.pdf
 | `--max-review N` | `60` | Most findings sent to the reviewer, from 1 to 500. The rest stay unreviewed. |
 | `--deep / --no-deep` | `--deep` | [Deep analysis](deep-analysis.md): map every route and its guards, then have the reviewer read the riskiest routes with the code they call. Needs `--review`; path scans only. |
 | `--deep-budget N` | `20` | Most triage calls plus review units for deep analysis, from 1 to 500. A unit may add one follow-up call. |
+| `--agent planner-worker` | off | `--url` only: after the normal checks, the LLM chooses which pages to check next with nuclei, whatweb, and ZAP (when installed). It can only pick from those tools and the pages bearscan mapped on the target. Does not work with `--no-review` or `--docker`. |
+| `--agent-iterations N` | `5` | Most times the agent plans new checks, from 1 to 20. It stops earlier when nothing is left to check. |
+| `--agent-intents N` | `5` | Most checks the agent runs per plan, from 1 to 20. Each nuclei check takes a few minutes, because requests are capped at 20 per second. |
 | `--json` | off | Print the run as JSON on stdout instead of the terminal report. |
 | `--sarif FILE` | | Also write the open findings as [SARIF 2.1.0](output-format.md#sarif) for GitHub code scanning and other CI tools. |
 | `--fail-on SEVERITY` | | Exit with code `3` when an open finding is this severe or worse: `critical`, `high`, `medium`, `low`, or `info`. |

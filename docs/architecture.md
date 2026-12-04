@@ -58,7 +58,7 @@ repository. Both paths share one finishing function (`finish_code_run`).
 | Package | Responsibility |
 |---|---|
 | `bearscan.cli` | Typer commands (`scan`, `setup`, `ignore`, `report`, `update`), option validation, and the live progress display. |
-| `bearscan.agents` | `orchestrator` runs the pipeline; `container` runs it inside the Kali image for `--docker`; `reviewer` batches findings for the LLM and applies the verdicts; `prompts` holds the reviewer instructions and JSON schema. |
+| `bearscan.agents` | `orchestrator` runs the pipeline; `container` runs it inside the Kali image for `--docker`; `reviewer` batches findings for the LLM and applies the verdicts; `planner_worker` lets the LLM choose more URL checks for `--agent`; `prompts` holds their instructions and JSON schemas. |
 | `bearscan.installer` | `bearscan setup` and `bearscan update`: install recipes per tool, the plan for the current system (including the browser), the verified osv-scanner download, install-method detection, and the PyPI version check. |
 | `bearscan.checks` | Rule loading and validation, the line engine, file collection, secret masking helpers, the refine stage (statement merging and file roles), and the evidence reader that serves masked context to tool adapters. |
 | `bearscan.adapters` | One module per external tool, plus detection on `PATH` (`execution`), the registry of tools per target type, and shared mappings (OWASP 2021 to 2025, CWE, CVSS). |

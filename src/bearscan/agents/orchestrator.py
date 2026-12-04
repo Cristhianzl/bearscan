@@ -9,6 +9,7 @@ from bearscan import __version__
 from bearscan.adapters.execution import Toolbox, run_adapters
 from bearscan.adapters.osv import DEPENDENCY_CATEGORY
 from bearscan.adapters.registry import CODE_ADAPTERS, URL_ADAPTERS
+from bearscan.agents.planner_worker import AgentLimits, PlannerWorker, pages_in_scope
 from bearscan.agents.reviewer import DEFAULT_BATCH_SIZE, DEFAULT_MAX_FINDINGS, ReviewerAgent, ReviewOutcome
 from bearscan.analysis.deep import MAX_WORKERS, DeepOutcome, run_deep_analysis
 from bearscan.analysis.findings import RULE_PREFIX as DEEP_RULE_PREFIX
@@ -175,6 +176,40 @@ def run_url_audit(
         notes=(*notes, *ignore_notes),
         kind="url",
         tools=statuses,
+    )
+
+
+def run_agent_scan(
+    target: str,
+    provider: LLMProvider,
+    observer: AuditObserver,
+    limits: AgentLimits,
+    toolbox: Toolbox | None = None,
+    ignore_file: Path | None = None,
+) -> ScanRun:
+    """The normal URL audit, then more checks on the pages it mapped, planned by an LLM."""
+    toolbox = toolbox or Toolbox()
+    mapped: list[str] = []
+
+    def checks(url: str, stage: Callable[[str], None]) -> WebReport:
+        report = run_web_checks(url, stage)
+        mapped.extend(report.pages)
+        return report
+
+    run = run_url_audit(target, observer, toolbox, ignore_file, checks)
+    pages = pages_in_scope(target, mapped)
+    done = [(status.name, pages[0]) for status in run.tools if status.state == "ran"]
+    agent = PlannerWorker(provider, toolbox, observer, limits).run(pages, done, run.findings)
+    findings, ignore_notes = suppress_findings(agent.findings, ignore_file or Path(IGNORE_FILE))
+    return run.model_copy(
+        update={
+            "findings": merge_findings([*run.findings, *findings]),
+            "review_cost_usd": _sum_costs(*agent.costs),
+            "notes": tuple(dict.fromkeys((*run.notes, *agent.notes, *ignore_notes))),
+            "tools": (*run.tools, agent.status),
+            "coverage": run.coverage if agent.status.state == "ran" else "partial",
+            "finished_at": datetime.now(UTC),
+        }
     )
 
 

@@ -7,6 +7,7 @@ import typer
 from rich.console import Console
 
 from bearscan import __version__
+from bearscan.agents.planner_worker import DEFAULT_CHECKS, DEFAULT_ROUNDS, AgentLimits, AgentName
 from bearscan.agents.reviewer import DEFAULT_MAX_FINDINGS
 from bearscan.analysis.deep import DEFAULT_BUDGET as DEFAULT_DEEP_BUDGET
 from bearscan.cli.audits import ScanRequest, audit_path, audit_url, exit_with_usage_error
@@ -131,6 +132,16 @@ def scan(
             "--fail-on", help="Exit with code 3 when an actionable finding is this severe or worse."
         ),
     ] = None,
+    agent: Annotated[
+        AgentName | None,
+        typer.Option("--agent", help="With --url, let the LLM choose more checks for the pages it found."),
+    ] = None,
+    agent_iterations: Annotated[
+        int, typer.Option("--agent-iterations", min=1, max=20, help="Most times the agent plans new checks.")
+    ] = DEFAULT_ROUNDS,
+    agent_intents: Annotated[
+        int, typer.Option("--agent-intents", min=1, max=20, help="Most checks the agent runs per plan.")
+    ] = DEFAULT_CHECKS,
 ) -> None:
     """Audit a local repository or a URL you own, using every supported tool that is installed."""
     console = Console(theme=THEME, stderr=as_json)
@@ -140,10 +151,13 @@ def scan(
         exit_with_usage_error(console, "--serve only works with --llm llama.")
     if serve and not review:
         exit_with_usage_error(console, "--serve needs the reviewer; drop --no-review.")
+    if agent and (url is None or not review or docker):
+        exit_with_usage_error(console, "--agent needs --url, and does not work with --no-review or --docker.")
     settings = ProviderSettings(name=llm, model=model, base_url=base_url, api_key=os.environ.get(API_KEY_ENV))
     budget = deep_budget if deep and review else 0
     provider = settings if review else None
-    request = ScanRequest(provider, max_review, docker, ignore_file, verify_secrets, budget)
+    limits = AgentLimits(agent_iterations, agent_intents) if agent else None
+    request = ScanRequest(provider, max_review, docker, ignore_file, verify_secrets, budget, limits)
     server: contextlib.AbstractContextManager[None] = (
         local_llama_server(model or DEFAULT_ALIAS, base_url or LLAMA_BASE_URL, console)
         if serve

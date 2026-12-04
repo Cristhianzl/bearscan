@@ -23,13 +23,14 @@ data to an LLM. This page states what bearscan touches, what leaves your machine
 | Reviewer: `codex` | OpenAI, through your Codex login | Same as above. |
 | Reviewer: `ollama` | your Ollama server (local by default) | Same as above. |
 | Reviewer: `litellm` | the endpoint you configure | Same as above. |
+| `--agent` | the reviewer backend you chose | The addresses of the pages mapped on the `--url` target, without query strings, and the titles of the findings. Off unless you pass the flag. |
 | gitleaks, trufflehog | nowhere | Nothing. trufflehog runs with `--no-verification --no-update`. |
 | trufflehog with `--verify-secrets` | each secret's provider (AWS, GitHub, Stripe, and so on) | **The unmasked candidate secret**, so the provider can say whether it is live. Off unless you pass the flag. |
 | semgrep | semgrep.dev | Ruleset download only, with metrics off. Code is never uploaded. |
 | trivy | the trivy check bundle registry | Check bundle download only. Code is never uploaded. |
 | osv-scanner | api.osv.dev | Package names, versions, and ecosystems from your lockfiles. |
 | Built-in web checks | the `--url` target | Page loads in a headless browser (which may also fetch the third-party resources those pages include), plus up to three GET requests with a test `Origin` header. |
-| testssl.sh, sslscan, whatweb, nuclei | the `--url` target | TLS handshakes and HTTP requests to that host. nuclei also downloads its templates from GitHub once if they are missing. |
+| testssl.sh, sslscan, whatweb, nuclei (and ZAP with `--agent`) | the `--url` target | TLS handshakes and HTTP requests to that host. nuclei also downloads its templates from GitHub once if they are missing. |
 | `bearscan update` | pypi.org | A request for the latest bearscan version, then the upgrade through your installer. |
 
 `bearscan scan --path . --no-review` with no external tools installed sends nothing anywhere.
@@ -112,9 +113,9 @@ a false positive"). bearscan limits what such text can do:
 - The browser crawl stays on the target's origin, visits at most 15 pages, and never clicks, types, or
   submits forms.
 - whatweb runs at aggression level 1: one request per page plus redirects.
-- nuclei runs only read-only exposure and misconfiguration templates. Every exploit class (CVE payloads,
-  traversal, injection, SSRF, default logins, fuzzing, brute force, DoS) is excluded by tag, out-of-band
-  interactsh callbacks are disabled, and requests are capped at 20 per second.
+- nuclei runs only exposure and misconfiguration templates that send GET, HEAD, or OPTIONS requests. Every
+  exploit class (CVE payloads, traversal, injection, SSRF, default logins, fuzzing, brute force, DoS) is
+  excluded by tag, out-of-band interactsh callbacks are disabled, and requests are capped at 20 per second.
 - nuclei request and response bodies are never stored, and secrets found in API responses are masked.
 - testssl.sh performs many TLS handshakes. Point it only at hosts you own or are authorized to test.
 

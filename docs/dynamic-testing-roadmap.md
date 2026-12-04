@@ -1,6 +1,6 @@
 # Dynamic testing roadmap — reaching ARTEX-level coverage on running apps
 
-> **Status:** partly built. The building blocks for M1–M7 exist under `src/bearscan/` (`auth`, `evidence`, `access`, `adapters/zap.py`, `retest`, `coverage`, `benchmark`), but no CLI command uses them yet. Hand this to any implementer (including another LLM) or to a future bearscan session.
+> **Status:** partly built. The building blocks for M1–M7 exist under `src/bearscan/` (`auth`, `evidence`, `access`, `adapters/zap.py`, `retest`, `coverage`, `benchmark`), but only ZAP's read-only scan is used by a command so far (`bearscan scan --url … --agent planner-worker`). Hand this to any implementer (including another LLM) or to a future bearscan session.
 >
 > **Goal:** let bearscan validate a **running** application you own or are explicitly authorized to test (your staging), with authentication, captured proof, and retest — closing the gap to [ARTEX](https://github.com/BaaRai/ARTEX) for the parts that actually serve that goal.
 >

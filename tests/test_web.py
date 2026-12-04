@@ -151,6 +151,17 @@ def test_should_map_javascript_api_calls_and_find_exposure_when_browser_is_avail
     assert AWS_KEY not in json.dumps([finding.model_dump() for finding in report.findings])
 
 
+def test_should_list_the_pages_it_mapped_when_the_site_loads(
+    fixture_site: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("bearscan.web.crawl.crawl_with_browser", lambda *_: "no browser")
+
+    report = run_web_checks(fixture_site, lambda _: None)
+
+    assert report.pages
+    assert all(page.startswith(fixture_site) for page in report.pages)
+
+
 class FakeChromium:
     def __init__(self) -> None:
         self.paths: list[str | None] = []
