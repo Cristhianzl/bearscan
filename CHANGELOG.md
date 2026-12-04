@@ -5,6 +5,15 @@ All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.0] - 2026-12-04
+
+### Added
+
+- Groundwork for testing running applications you own: saved login sessions, access-control checks between two
+  accounts, redacted request and response evidence, an OWASP ZAP adapter, retests, a route coverage ledger, and
+  a benchmark runner. These are internal modules, and no `bearscan` command uses them yet. The plan is in
+  `docs/dynamic-testing-roadmap.md`.
+
 ## [0.7.0] - 2026-11-30
 
 ### Fixed
@@ -213,7 +222,8 @@ First public release.
 - Kali Linux support, including install instructions for every external tool.
 - Published on PyPI: `pipx install bearscan`.
 
-[Unreleased]: https://github.com/cristhianzl/bearscan/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/cristhianzl/bearscan/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/cristhianzl/bearscan/compare/v0.7.0...v0.8.0
 [0.4.0]: https://github.com/cristhianzl/bearscan/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/cristhianzl/bearscan/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/cristhianzl/bearscan/compare/v0.2.0...v0.3.0
